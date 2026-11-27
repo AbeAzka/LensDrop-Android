@@ -19,3 +19,17 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Pertahankan model data LensDrop
+-keep class com.indodevstudio.lensdrop.models.** { *; }
+
+# Google Play Services & Drive API
+-keep class com.google.android.gms.** { *; }
+-dontwarn com.google.android.gms.**
+-keep class com.google.api.client.** { *; }
+-keep class com.google.api.services.drive.** { *; }
+-dontwarn com.google.api.client.**
+
+# Pertahankan nama file & nomor baris untuk stack trace yang jelas bersama mapping.txt
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
