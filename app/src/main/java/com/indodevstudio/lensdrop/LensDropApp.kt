@@ -1,4 +1,11 @@
 package com.indodevstudio.lensdrop
 
-class LensDropApp {
+import android.app.Application
+import com.indodevstudio.lensdrop.utils.ThemeManager
+
+class LensDropApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        ThemeManager.applySavedTheme(this)
+    }
 }
