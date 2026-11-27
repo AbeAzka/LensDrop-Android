@@ -5,6 +5,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.indodevstudio.lensdrop.R
 import com.indodevstudio.lensdrop.databinding.SheetSettingsBinding
@@ -68,10 +70,29 @@ class SettingsBottomSheet(
 
             Toast.makeText(
                 requireContext(),
-                "Cache dibersihkan ($deletedCount file sementara dihapus)",
+                getString(R.string.toast_cache_cleared, deletedCount),
                 Toast.LENGTH_SHORT
             ).show()
             onCacheCleared()
+        }
+
+        // Bahasa Aplikasi (Default English)
+        val activeLang = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+        if (activeLang.startsWith("in") || activeLang.startsWith("id")) {
+            binding.toggleLanguageGroup.check(R.id.btnLangIndonesian)
+        } else {
+            binding.toggleLanguageGroup.check(R.id.btnLangEnglish)
+        }
+
+        binding.toggleLanguageGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val targetTag = if (checkedId == R.id.btnLangIndonesian) "in" else "en"
+            val currentTag = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+
+            if (!currentTag.startsWith(targetTag)) {
+                dismiss()
+                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(targetTag))
+            }
         }
     }
 

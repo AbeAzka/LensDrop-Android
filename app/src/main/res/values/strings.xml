@@ -1,3 +1,138 @@
 <resources>
     <string name="app_name">LensDrop</string>
+    <string name="app_name_studio">LensDrop Studio</string>
+    <string name="subtitle_studio">By Indodev Studio</string>
+    <string name="splash_from">from</string>
+    <string name="splash_studio">Indodev Studio</string>
+
+    <!-- Top Bar & Auth -->
+    <string name="cd_logo">LensDrop Logo</string>
+    <string name="cd_google_avatar">Google Profile Photo</string>
+    <string name="cd_settings">Settings</string>
+    <string name="btn_login_drive">Sign in Drive</string>
+    <string name="status_connected">Connected</string>
+    <string name="dialog_drive_account_title">Google Drive Account</string>
+    <string name="dialog_drive_account_msg">Connected as %1$s\n(%2$s)</string>
+    <string name="btn_close">Close</string>
+    <string name="btn_logout">Sign Out</string>
+    <string name="toast_signed_in_as">Signed in as %1$s</string>
+    <string name="toast_google_signin_failed">Google Sign-In failed: %1$s</string>
+
+    <!-- Controls & Chips -->
+    <string name="btn_scan">Scan</string>
+    <string name="btn_folder">Folder</string>
+    <string name="chip_separate_type">Split Photo/Video</string>
+    <string name="chip_group_date">Date Folders</string>
+    <string name="chip_group_model">Camera Model</string>
+    <string name="chip_sync_drive">Sync Google Drive</string>
+    <string name="chip_drive_default">Drive: LensDrop (Default)</string>
+    <string name="chip_drive_folder">Drive: %1$s</string>
+    <string name="hint_search_media">Search file name...</string>
+    <string name="hint_search_media_short">Search file...</string>
+    <string name="btn_select_all">Select All</string>
+    <string name="btn_deselect_all">Deselect All</string>
+
+    <!-- Empty State -->
+    <string name="cd_camera_icon">Camera Icon</string>
+    <string name="empty_title">No Media Loaded Yet</string>
+    <string name="empty_desc">Connect a camera via USB OTG, link a Wi-Fi camera, or pick a local folder.</string>
+    <string name="empty_desc_short">Connect a USB/Wi-Fi camera or pick a local folder.</string>
+    <string name="btn_wifi_camera">Wi-Fi Camera</string>
+    <string name="btn_pick_folder">Pick Folder</string>
+
+    <!-- Bottom Bar & Status -->
+    <string name="btn_result">Result</string>
+    <string name="btn_sort_upload">Sort &amp; Upload</string>
+    <string name="status_ready_initial">0 files selected • Ready</string>
+    <string name="status_selected_count">%1$d of %2$d files selected • Ready</string>
+    <string name="status_usb_not_found">No USB camera found • Pick Folder or Wi-Fi</string>
+    <string name="status_searching_wifi">Scanning for cameras on Wi-Fi...</string>
+    <string name="status_wifi_not_found">No Wi-Fi camera found</string>
+    <string name="status_scanning_source">Scanning %1$s...</string>
+    <string name="status_scan_failed">Failed to scan media source</string>
+    <string name="spinner_no_source">No source connected yet...</string>
+
+    <!-- Media Card -->
+    <string name="cd_media_thumbnail">Media Thumbnail</string>
+    <string name="cd_video_preview">Video Preview</string>
+    <string name="badge_edited">Edited</string>
+    <string name="btn_edit">Edit</string>
+    <string name="btn_play">Play</string>
+    <string name="media_status_ready">Ready to Export</string>
+    <string name="media_status_saved">Saved ✓</string>
+    <string name="media_status_saved_drive">Saved &amp; Drive ✓</string>
+    <string name="media_status_failed">Failed: %1$s</string>
+
+    <!-- Settings Sheet -->
+    <string name="settings_title">LensDrop Studio Settings</string>
+    <string name="settings_subtitle">Appearance, Wi-Fi camera connection, and temporary storage</string>
+    <string name="settings_theme_label">Interface Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_language_label">App Language</string>
+    <string name="settings_wifi_label">Wireless Camera Connection</string>
+    <string name="btn_connect_wifi_camera">Connect Camera via Wi-Fi (PTP/IP)</string>
+    <string name="settings_storage_label">Storage &amp; Maintenance</string>
+    <string name="btn_clear_cache">Clear Temporary Staging Cache</string>
+    <string name="settings_footer">LensDrop Studio • Developed by Indodev Studio</string>
+    <string name="toast_cache_cleared">Cache cleared (%1$d temporary files removed)</string>
+
+    <!-- Photo Editor Sheet -->
+    <string name="editor_title_fmt">Edit Photo — %1$s</string>
+    <string name="btn_reset">Reset</string>
+    <string name="cd_edit_preview">Edit Preview</string>
+    <string name="btn_flip">Flip</string>
+    <string name="preset_original">Original</string>
+    <string name="preset_vivid">Vivid</string>
+    <string name="preset_bw">B&amp;W Classic</string>
+    <string name="preset_cinematic">Cinematic</string>
+    <string name="preset_bright">Bright Pop</string>
+    <string name="label_brightness">Brightness</string>
+    <string name="label_contrast">Contrast</string>
+    <string name="label_saturation">Saturation</string>
+    <string name="label_jpeg_quality">JPEG Export Quality</string>
+    <string name="btn_apply_edit">Save Changes to Queue</string>
+    <string name="toast_preview_failed">Failed to load preview: %1$s</string>
+
+    <!-- Dialogs & Batch Export -->
+    <string name="dialog_wifi_title">Connect Wi-Fi Camera (PTP/IP)</string>
+    <string name="dialog_wifi_msg">Ensure your phone is connected to the camera\'s Wi-Fi/Hotspot, then enter the camera IP:</string>
+    <string name="dialog_wifi_hint">Example: 192.168.1.2</string>
+    <string name="btn_connect">Connect</string>
+    <string name="btn_auto_scan_wifi">Auto Scan Wi-Fi</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="toast_wifi_not_detected">Wi-Fi camera not detected.</string>
+    <string name="toast_read_media_failed">Failed to read media: %1$s</string>
+    <string name="status_preparing_video">Preparing video preview %1$s...</string>
+    <string name="status_preparing_photo">Preparing preview %1$s...</string>
+    <string name="toast_no_file_selected">No files selected.</string>
+    <string name="toast_select_source_first">Please select a camera or folder first.</string>
+    <string name="status_batch_fetching">[%1$d/%2$d] Fetching %3$s...</string>
+    <string name="status_batch_rendering">[%1$d/%2$d] Rendering edits %3$s...</string>
+    <string name="status_batch_saving">[%1$d/%2$d] Saving %3$s...</string>
+    <string name="status_batch_uploading">[%1$d/%2$d] Uploading %3$s to Drive...</string>
+    <string name="status_batch_done">Done! %1$d files processed to %2$s</string>
+
+    <!-- Drive Folder Picker & Result -->
+    <string name="toast_login_drive_first">Please sign in to Drive first.</string>
+    <string name="status_loading_drive_folders">Loading Google Drive folders...</string>
+    <string name="drive_opt_create_new">+ Create New Folder in Drive...</string>
+    <string name="drive_opt_default">Default (Root / LensDrop)</string>
+    <string name="dialog_pick_drive_folder_title">Select Destination Google Drive Folder</string>
+    <string name="toast_drive_folder_reset">Drive folder reset to default</string>
+    <string name="toast_drive_folder_selected">Drive Target: %1$s</string>
+    <string name="toast_drive_folders_failed">Failed to load Drive folders: %1$s</string>
+    <string name="dialog_create_drive_title">Create New Google Drive Folder</string>
+    <string name="dialog_create_drive_hint">New folder name (e.g., Graduation 2026)</string>
+    <string name="btn_create_and_select">Create &amp; Select</string>
+    <string name="status_creating_drive_folder">Creating folder \'%1$s\' in Drive...</string>
+    <string name="toast_drive_folder_created">Folder \'%1$s\' selected</string>
+    <string name="toast_drive_folder_create_failed">Failed to create folder: %1$s</string>
+    <string name="result_opt_local">Open Local Folder (%1$s)</string>
+    <string name="result_opt_drive">Open Folder in Google Drive</string>
+    <string name="dialog_open_result_title">Open Sorted Output Location</string>
+    <string name="toast_saved_at">Saved at: Internal Storage/%1$s</string>
+    <string name="toast_folder_location">Folder location: Internal Storage/%1$s</string>
+    <string name="toast_no_drive_app">No browser or Google Drive app installed.</string>
 </resources>

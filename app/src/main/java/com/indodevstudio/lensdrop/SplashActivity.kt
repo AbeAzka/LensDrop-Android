@@ -7,6 +7,8 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
@@ -15,6 +17,7 @@ import androidx.core.view.updatePadding
 class SplashActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ensureDefaultEnglishLocale()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_splash)
 
@@ -35,7 +38,6 @@ class SplashActivity : AppCompatActivity() {
         }
 
         Handler(Looper.getMainLooper()).postDelayed({
-            // Teruskan intent jika aplikasi dibuka otomatis oleh kabel USB OTG kamera
             val mainIntent = Intent(this, MainActivity::class.java).apply {
                 action = intent.action
                 data = intent.data
@@ -44,5 +46,12 @@ class SplashActivity : AppCompatActivity() {
             startActivity(mainIntent)
             finish()
         }, 1800)
+    }
+
+    private fun ensureDefaultEnglishLocale() {
+        val currentLocales = AppCompatDelegate.getApplicationLocales()
+        if (currentLocales.isEmpty) {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en"))
+        }
     }
 }

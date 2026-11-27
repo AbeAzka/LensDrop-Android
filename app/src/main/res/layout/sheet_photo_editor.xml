@@ -34,7 +34,7 @@
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:singleLine="true"
-                android:text="Edit Foto — IMG_0001.JPG"
+                android:text="Edit Photo — IMG_0001.JPG"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -44,7 +44,7 @@
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="36dp"
-                android:text="Reset"
+                android:text="@string/btn_reset"
                 android:textColor="@color/status_danger"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -64,8 +64,8 @@
                 android:id="@+id/imgEditorPreview"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:scaleType="fitCenter"
-                android:contentDescription="Pratinjau Edit" />
+                android:contentDescription="@string/cd_edit_preview"
+                android:scaleType="fitCenter" />
         </com.google.android.material.card.MaterialCardView>
 
         <!-- Tombol Transformasi (Rotate & Flip) -->
@@ -110,7 +110,7 @@
                 android:layout_height="38dp"
                 android:layout_marginStart="4dp"
                 android:layout_weight="1"
-                android:text="Flip"
+                android:text="@string/btn_flip"
                 android:textSize="12sp"
                 app:cornerRadius="8dp"
                 app:icon="@drawable/ic_flip"
@@ -139,35 +139,35 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:checked="true"
-                    android:text="Original" />
+                    android:text="@string/preset_original" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipPresetVivid"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Vivid" />
+                    android:text="@string/preset_vivid" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipPresetBw"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="B&amp;W Classic" />
+                    android:text="@string/preset_bw" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipPresetCinematic"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Cinematic" />
+                    android:text="@string/preset_cinematic" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipPresetBright"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Bright Pop" />
+                    android:text="@string/preset_bright" />
             </com.google.android.material.chip.ChipGroup>
         </HorizontalScrollView>
 
@@ -181,7 +181,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Brightness"
+                android:text="@string/label_brightness"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
             <TextView
@@ -210,7 +210,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Contrast"
+                android:text="@string/label_contrast"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
             <TextView
@@ -239,7 +239,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Saturation"
+                android:text="@string/label_saturation"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
             <TextView
@@ -268,7 +268,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Kualitas Ekspor JPEG"
+                android:text="@string/label_jpeg_quality"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
             <TextView
@@ -296,7 +296,7 @@
             android:layout_height="44dp"
             android:layout_marginTop="8dp"
             android:backgroundTint="@color/brand_primary"
-            android:text="Simpan Perubahan ke Antrean"
+            android:text="@string/btn_apply_edit"
             android:textColor="#FFFFFF"
             android:textSize="13sp"
             app:cornerRadius="10dp" />

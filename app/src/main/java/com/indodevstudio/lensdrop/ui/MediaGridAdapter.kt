@@ -33,22 +33,26 @@ class MediaGridAdapter(
     override fun onBindViewHolder(holder: MediaViewHolder, position: Int) {
         val item = items[position]
         val b = holder.binding
+        val ctx = holder.itemView.context
         val isVideo = item.mediaType.equals("Video", ignoreCase = true)
 
+        val localizedStatus = if (item.status == "Siap Export" || item.status == "Ready to Export") {
+            ctx.getString(R.string.media_status_ready)
+        } else {
+            item.status
+        }
+
         b.txtFileName.text = item.fileName
-        b.txtFileMeta.text = "${item.formattedSize} • ${item.status}"
+        b.txtFileMeta.text = "${item.formattedSize} • $localizedStatus"
         b.txtBadgeExt.text = item.extension.removePrefix(".")
 
-        // Badge "Edited" hanya untuk gambar yang sudah diedit
         b.txtBadgeEdited.visibility =
             if (!isVideo && item.hasPendingEdits) View.VISIBLE else View.GONE
 
-        // Ikon Play & label tombol aksi sesuai tipe media
         b.imgVideoPlayIcon.visibility = if (isVideo) View.VISIBLE else View.GONE
         b.btnEditItem.visibility = if (isVideo || item.isEditableImage) View.VISIBLE else View.GONE
-        b.btnEditItem.text = if (isVideo) "Putar" else "Edit"
+        b.btnEditItem.text = ctx.getString(if (isVideo) R.string.btn_play else R.string.btn_edit)
 
-        // Tentukan sumber gambar/video (file lokal hasil cache atau content:// URI)
         val previewSource: Any? = when {
             item.localCachedPath != null -> File(item.localCachedPath!!)
             item.id.startsWith("content://") -> Uri.parse(item.id)
@@ -67,13 +71,11 @@ class MediaGridAdapter(
                 error(R.drawable.ic_camera)
             }
         } else {
-            // Kamera USB/Wi-Fi yang belum di-cache tampilkan ikon placeholder
             b.imgThumbnail.setImageResource(
                 if (isVideo) R.drawable.ic_play_circle else R.drawable.ic_camera
             )
         }
 
-        // Hindari trigger listener berulang saat RecyclerView melakukan recycling
         b.chkSelect.setOnCheckedChangeListener(null)
         b.chkSelect.isChecked = item.isSelected
         b.chkSelect.setOnCheckedChangeListener { _, isChecked ->
@@ -88,7 +90,6 @@ class MediaGridAdapter(
             }
         }
 
-        // Ketuk thumbnail video juga langsung membuka pratinjau video
         b.imgThumbnail.setOnClickListener {
             if (isVideo) {
                 val adapterPos = holder.bindingAdapterPosition

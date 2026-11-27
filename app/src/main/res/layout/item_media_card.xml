@@ -26,7 +26,7 @@
                 android:id="@+id/imgThumbnail"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:contentDescription="Thumbnail Media"
+                android:contentDescription="@string/cd_media_thumbnail"
                 android:scaleType="centerCrop" />
 
             <!-- Ikon Play di tengah khusus untuk file Video -->
@@ -35,7 +35,7 @@
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:layout_gravity="center"
-                android:contentDescription="Video Preview"
+                android:contentDescription="@string/cd_video_preview"
                 android:src="@drawable/ic_play_circle"
                 android:visibility="gone" />
 
@@ -78,7 +78,7 @@
                     android:background="@color/status_warning_light"
                     android:paddingHorizontal="6dp"
                     android:paddingVertical="2dp"
-                    android:text="Edited"
+                    android:text="@string/badge_edited"
                     android:textColor="@color/status_warning"
                     android:textSize="9.5sp"
                     android:textStyle="bold"
@@ -97,7 +97,7 @@
                 android:insetBottom="0dp"
                 android:minWidth="0dp"
                 android:paddingHorizontal="10dp"
-                android:text="Edit"
+                android:text="@string/btn_edit"
                 android:textSize="11sp"
                 app:cornerRadius="8dp" />
         </FrameLayout>
@@ -126,7 +126,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="4.2 MB • Siap Export"
+                android:text="4.2 MB • Ready to Export"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>

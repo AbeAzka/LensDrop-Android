@@ -23,16 +23,16 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.MediaController
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import android.widget.VideoView
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -71,7 +71,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var driveService: GoogleDriveSyncService
     private var suppressSpinnerSelection = false
 
-    // Simpan lokasi hasil sortir terakhir untuk tombol "Hasil"
+    // Simpan lokasi hasil sortir terakhir untuk tombol "Result" / "Hasil"
     private var lastLocalSortedRelPath: String = "Pictures/LensDrop"
     private var lastDriveSortedFolderId: String? = null
 
@@ -100,9 +100,17 @@ class MainActivity : AppCompatActivity() {
         try {
             val account = task.getResult(ApiException::class.java)
             updateGoogleAuthUi(account)
-            Toast.makeText(this, "Login sebagai ${account.email}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                getString(R.string.toast_signed_in_as, account.email ?: ""),
+                Toast.LENGTH_SHORT
+            ).show()
         } catch (e: Exception) {
-            Toast.makeText(this, "Login Google gagal: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                getString(R.string.toast_google_signin_failed, e.message ?: ""),
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -127,6 +135,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ensureDefaultEnglishLocale()
         installSplashScreen()
         super.onCreate(savedInstanceState)
 
@@ -234,10 +243,16 @@ class MainActivity : AppCompatActivity() {
                 googleSignInLauncher.launch(driveService.getSignInIntent())
             } else {
                 MaterialAlertDialogBuilder(this)
-                    .setTitle("Akun Google Drive")
-                    .setMessage("Terhubung sebagai ${current.displayName}\n(${current.email})")
-                    .setPositiveButton("Tutup", null)
-                    .setNegativeButton("Logout") { _, _ ->
+                    .setTitle(getString(R.string.dialog_drive_account_title))
+                    .setMessage(
+                        getString(
+                            R.string.dialog_drive_account_msg,
+                            current.displayName ?: "",
+                            current.email ?: ""
+                        )
+                    )
+                    .setPositiveButton(getString(R.string.btn_close), null)
+                    .setNegativeButton(getString(R.string.btn_logout)) { _, _ ->
                         lifecycleScope.launch {
                             driveService.signOut()
                             updateGoogleAuthUi(null)
@@ -267,9 +282,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateSelectedCountStatus() {
         val selectedCount = allMediaItems.count { it.isSelected }
-        binding.txtStatus?.text = "$selectedCount dari ${allMediaItems.size} file dipilih • Siap"
+        binding.txtStatus?.text =
+            getString(R.string.status_selected_count, selectedCount, allMediaItems.size)
         val allSelected = visibleMediaItems.isNotEmpty() && visibleMediaItems.all { it.isSelected }
-        binding.btnToggleSelectAll.text = if (allSelected) "Batal Pilih" else "Pilih Semua"
+        binding.btnToggleSelectAll.text =
+            getString(if (allSelected) R.string.btn_deselect_all else R.string.btn_select_all)
     }
 
     private fun scanUsbCameras() {
@@ -280,7 +297,7 @@ class MainActivity : AppCompatActivity() {
 
         if (cameraDevices.isEmpty()) {
             if (allMediaItems.isEmpty()) {
-                binding.txtStatus?.text = "Kamera USB tidak ditemukan • Pilih Folder atau Wi-Fi"
+                binding.txtStatus?.text = getString(R.string.status_usb_not_found)
             }
             return
         }
@@ -321,15 +338,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun showWifiCameraDialog() {
         val inputIp = EditText(this).apply {
-            hint = "Contoh: 192.168.1.2"
+            hint = getString(R.string.dialog_wifi_hint)
             setText("192.168.1.2")
         }
 
         MaterialAlertDialogBuilder(this)
-            .setTitle("Hubungkan Kamera Wi-Fi (PTP/IP)")
-            .setMessage("Pastikan HP terhubung ke Wi-Fi/Hotspot kamera, lalu masukkan IP kamera:")
+            .setTitle(getString(R.string.dialog_wifi_title))
+            .setMessage(getString(R.string.dialog_wifi_msg))
             .setView(inputIp)
-            .setPositiveButton("Hubungkan") { _, _ ->
+            .setPositiveButton(getString(R.string.btn_connect)) { _, _ ->
                 val ip = inputIp.text.toString().trim()
                 if (ip.isNotEmpty()) {
                     val wifiSource = WifiPtpIpCameraSource(ip)
@@ -339,13 +356,17 @@ class MainActivity : AppCompatActivity() {
                     loadMediaFromSource(wifiSource)
                 }
             }
-            .setNeutralButton("Auto Scan Wi-Fi") { _, _ ->
+            .setNeutralButton(getString(R.string.btn_auto_scan_wifi)) { _, _ ->
                 lifecycleScope.launch {
-                    binding.txtStatus?.text = "Mencari kamera di jaringan Wi-Fi..."
+                    binding.txtStatus?.text = getString(R.string.status_searching_wifi)
                     val ips = WifiPtpIpCameraSource.discoverCamerasOnWifi()
                     if (ips.isEmpty()) {
-                        Toast.makeText(this@MainActivity, "Kamera Wi-Fi tidak terdeteksi.", Toast.LENGTH_SHORT).show()
-                        binding.txtStatus?.text = "Kamera Wi-Fi tidak ditemukan"
+                        Toast.makeText(
+                            this@MainActivity,
+                            getString(R.string.toast_wifi_not_detected),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        binding.txtStatus?.text = getString(R.string.status_wifi_not_found)
                     } else {
                         val wifiSource = WifiPtpIpCameraSource(ips.first())
                         sources.removeAll { it.connectionType == "Wi-Fi" }
@@ -355,32 +376,37 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
-            .setNegativeButton("Batal", null)
+            .setNegativeButton(getString(R.string.btn_cancel), null)
             .show()
     }
 
     private fun loadMediaFromSource(source: ICameraSource) {
         lifecycleScope.launch {
-            binding.txtStatus?.text = "Memindai ${source.displayName}..."
+            binding.txtStatus?.text = getString(R.string.status_scanning_source, source.displayName)
             try {
                 val scanned = source.scanMedia()
                 allMediaItems.clear()
                 allMediaItems.addAll(scanned)
                 applyMediaFilter()
             } catch (e: Exception) {
-                Toast.makeText(this@MainActivity, "Gagal membaca media: ${e.message}", Toast.LENGTH_LONG).show()
-                binding.txtStatus?.text = "Gagal memindai sumber media"
+                Toast.makeText(
+                    this@MainActivity,
+                    getString(R.string.toast_read_media_failed, e.message ?: ""),
+                    Toast.LENGTH_LONG
+                ).show()
+                binding.txtStatus?.text = getString(R.string.status_scan_failed)
             }
         }
     }
 
     private fun refreshSourceSpinner() {
         val names = if (sources.isEmpty()) {
-            listOf("Belum ada sumber terhubung...")
+            listOf(getString(R.string.spinner_no_source))
         } else {
             sources.map { it.displayName }
         }
-        binding.spnSources.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
+        binding.spnSources.adapter =
+            ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
     }
 
     private fun selectSourceInSpinner(index: Int) {
@@ -403,9 +429,9 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             binding.txtStatus?.text = if (isVideo) {
-                "Menyiapkan pratinjau video ${item.fileName}..."
+                getString(R.string.status_preparing_video, item.fileName)
             } else {
-                "Menyiapkan pratinjau ${item.fileName}..."
+                getString(R.string.status_preparing_photo, item.fileName)
             }
 
             try {
@@ -435,7 +461,11 @@ class MainActivity : AppCompatActivity() {
                     }.show(supportFragmentManager, "PhotoEditorBottomSheet")
                 }
             } catch (e: Exception) {
-                Toast.makeText(this@MainActivity, "Gagal membuka pratinjau: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this@MainActivity,
+                    getString(R.string.toast_preview_failed, e.message ?: ""),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }
@@ -543,7 +573,7 @@ class MainActivity : AppCompatActivity() {
             setImageResource(android.R.drawable.ic_media_pause)
             setColorFilter(Color.WHITE)
             setBackgroundColor(Color.TRANSPARENT)
-            contentDescription = "Play atau Pause"
+            contentDescription = getString(R.string.cd_video_preview)
             layoutParams = LinearLayout.LayoutParams((40 * density).toInt(), (40 * density).toInt())
         }
 
@@ -633,7 +663,7 @@ class MainActivity : AppCompatActivity() {
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(title)
             .setView(scrollWrapper)
-            .setPositiveButton("Tutup") { d, _ ->
+            .setPositiveButton(getString(R.string.btn_close)) { d, _ ->
                 handler.removeCallbacks(updateProgressRunnable)
                 videoView.stopPlayback()
                 d.dismiss()
@@ -664,13 +694,13 @@ class MainActivity : AppCompatActivity() {
     private fun startBatchExport() {
         val selected = allMediaItems.filter { it.isSelected }
         if (selected.isEmpty()) {
-            Toast.makeText(this, "Tidak ada file yang dipilih.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_no_file_selected), Toast.LENGTH_SHORT).show()
             return
         }
 
         val activeSource = getActiveSource()
         if (activeSource == null) {
-            Toast.makeText(this, "Pilih kamera atau folder terlebih dahulu.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_select_source_first), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -686,7 +716,12 @@ class MainActivity : AppCompatActivity() {
             for (item in selected) {
                 val visibleIdx = visibleMediaItems.indexOf(item)
                 try {
-                    binding.txtStatus?.text = "[${done + 1}/${selected.size}] Mengambil ${item.fileName}..."
+                    binding.txtStatus?.text = getString(
+                        R.string.status_batch_fetching,
+                        done + 1,
+                        selected.size,
+                        item.fileName
+                    )
                     var workingFile = if (item.localCachedPath != null) {
                         File(item.localCachedPath!!)
                     } else {
@@ -694,15 +729,29 @@ class MainActivity : AppCompatActivity() {
                     }
 
                     if (item.hasPendingEdits && item.editSettings != null) {
-                        binding.txtStatus?.text = "[${done + 1}/${selected.size}] Merender edit ${item.fileName}..."
+                        binding.txtStatus?.text = getString(
+                            R.string.status_batch_rendering,
+                            done + 1,
+                            selected.size,
+                            item.fileName
+                        )
                         val editedFile = File(stagingDir, "edited_${item.fileName}")
                         withContext(Dispatchers.IO) {
-                            editorService.applyEditsToFile(workingFile.absolutePath, editedFile, item.editSettings!!)
+                            editorService.applyEditsToFile(
+                                workingFile.absolutePath,
+                                editedFile,
+                                item.editSettings!!
+                            )
                         }
                         workingFile = editedFile
                     }
 
-                    binding.txtStatus?.text = "[${done + 1}/${selected.size}] Menyimpan ${item.fileName}..."
+                    binding.txtStatus?.text = getString(
+                        R.string.status_batch_saving,
+                        done + 1,
+                        selected.size,
+                        item.fileName
+                    )
                     val sortResult = withContext(Dispatchers.IO) {
                         sorterService.sortAndSaveToGallery(
                             sourceFile = workingFile,
@@ -717,16 +766,21 @@ class MainActivity : AppCompatActivity() {
                     lastLocalSortedRelPath = sortResult.relativeLocalPath
 
                     if (binding.chipSyncDrive.isChecked && driveService.getSignedInAccount() != null) {
-                        binding.txtStatus?.text = "[${done + 1}/${selected.size}] Mengunggah ${item.fileName} ke Drive..."
+                        binding.txtStatus?.text = getString(
+                            R.string.status_batch_uploading,
+                            done + 1,
+                            selected.size,
+                            item.fileName
+                        )
                         val targetFolderId = driveService.ensureHierarchy(sortResult.relativeDriveHierarchy)
                         lastDriveSortedFolderId = targetFolderId
                         driveService.uploadFile(sortResult.savedFile, targetFolderId)
-                        item.status = "Tersimpan & Drive ✓"
+                        item.status = getString(R.string.media_status_saved_drive)
                     } else {
-                        item.status = "Tersimpan ✓"
+                        item.status = getString(R.string.media_status_saved)
                     }
                 } catch (e: Exception) {
-                    item.status = "Gagal: ${e.message}"
+                    item.status = getString(R.string.media_status_failed, e.message ?: "")
                 }
 
                 if (visibleIdx >= 0) mediaAdapter.notifyItemChanged(visibleIdx)
@@ -734,21 +788,24 @@ class MainActivity : AppCompatActivity() {
                 binding.progressTransfer.progress = (done * 100) / selected.size
             }
 
-            binding.txtStatus?.text = "Selesai! $done file diproses ke $lastLocalSortedRelPath"
+            binding.txtStatus?.text = getString(R.string.status_batch_done, done, lastLocalSortedRelPath)
             binding.btnOpenSortedFolder.visibility = View.VISIBLE
             binding.btnStartProcess.isEnabled = true
         }
     }
 
-
     private fun updateGoogleAuthUi(account: GoogleSignInAccount?) {
         val savedFolder = driveService.getSelectedDriveFolder()
-        binding.btnSelectDriveFolder?.text = "Drive: ${savedFolder?.name ?: "LensDrop (Default)"}"
+        binding.btnSelectDriveFolder?.text = if (savedFolder != null) {
+            getString(R.string.chip_drive_folder, savedFolder.name)
+        } else {
+            getString(R.string.chip_drive_default)
+        }
 
         if (account != null) {
-            binding.btnGoogleAuth.text = account.displayName?.substringBefore(" ") ?: "Terhubung"
-            binding.txtSubtitle.text = "By Indodev Studio" // account.email ?: "Drive Terhubung"
-
+            binding.btnGoogleAuth.text =
+                account.displayName?.substringBefore(" ") ?: getString(R.string.status_connected)
+            binding.txtSubtitle.text = getString(R.string.subtitle_studio)
             binding.imgGoogleAvatar.visibility = View.VISIBLE
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -765,8 +822,8 @@ class MainActivity : AppCompatActivity() {
                 binding.imgGoogleAvatar.setImageResource(android.R.drawable.sym_def_app_icon)
             }
         } else {
-            binding.btnGoogleAuth.text = "Login Drive"
-            binding.txtSubtitle.text = "By Indodev Studio"
+            binding.btnGoogleAuth.text = getString(R.string.btn_login_drive)
+            binding.txtSubtitle.text = getString(R.string.subtitle_studio)
             binding.imgGoogleAvatar.visibility = View.GONE
             binding.imgGoogleAvatar.setImageDrawable(null)
         }
@@ -789,45 +846,58 @@ class MainActivity : AppCompatActivity() {
 
     private fun openDriveFolderPicker() {
         if (driveService.getSignedInAccount() == null) {
-            Toast.makeText(this, "Silakan Login Drive terlebih dahulu.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_login_drive_first), Toast.LENGTH_SHORT).show()
             googleSignInLauncher.launch(driveService.getSignInIntent())
             return
         }
 
         lifecycleScope.launch {
-            binding.txtStatus?.text = "Memuat daftar folder Google Drive..."
+            binding.txtStatus?.text = getString(R.string.status_loading_drive_folders)
             try {
                 val folders = driveService.listDriveFolders("root")
                 updateSelectedCountStatus()
 
                 val displayItems = mutableListOf(
-                    "+ Buat Folder Baru di Drive...",
-                    "Default (Root / LensDrop)"
+                    getString(R.string.drive_opt_create_new),
+                    getString(R.string.drive_opt_default)
                 )
                 displayItems.addAll(folders.map { it.name })
 
                 MaterialAlertDialogBuilder(this@MainActivity)
-                    .setTitle("Pilih Folder Tujuan Google Drive")
+                    .setTitle(getString(R.string.dialog_pick_drive_folder_title))
                     .setItems(displayItems.toTypedArray()) { _, which ->
                         when (which) {
                             0 -> showCreateDriveFolderDialog()
                             1 -> {
                                 driveService.saveSelectedDriveFolder(null)
-                                binding.btnSelectDriveFolder?.text = "Drive: LensDrop (Default)"
-                                Toast.makeText(this@MainActivity, "Folder Drive direset ke default", Toast.LENGTH_SHORT).show()
+                                binding.btnSelectDriveFolder?.text = getString(R.string.chip_drive_default)
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    getString(R.string.toast_drive_folder_reset),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                             else -> {
                                 val chosen = folders[which - 2]
                                 driveService.saveSelectedDriveFolder(chosen)
-                                binding.btnSelectDriveFolder?.text = "Drive: ${chosen.name}"
-                                Toast.makeText(this@MainActivity, "Target Drive: ${chosen.name}", Toast.LENGTH_SHORT).show()
+                                binding.btnSelectDriveFolder?.text =
+                                    getString(R.string.chip_drive_folder, chosen.name)
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    getString(R.string.toast_drive_folder_selected, chosen.name),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         }
                     }
-                    .setNegativeButton("Batal", null)
+                    .setNegativeButton(getString(R.string.btn_cancel), null)
                     .show()
             } catch (e: Exception) {
-                Toast.makeText(this@MainActivity, "Gagal memuat folder Drive: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this@MainActivity,
+                    getString(R.string.toast_drive_folders_failed, e.message ?: ""),
+                    Toast.LENGTH_LONG
+                ).show()
                 updateSelectedCountStatus()
             }
         }
@@ -835,44 +905,54 @@ class MainActivity : AppCompatActivity() {
 
     private fun showCreateDriveFolderDialog() {
         val inputName = EditText(this).apply {
-            hint = "Nama folder baru (misal: Liputan Wisuda 2026)"
+            hint = getString(R.string.dialog_create_drive_hint)
         }
 
         MaterialAlertDialogBuilder(this)
-            .setTitle("Buat Folder Google Drive Baru")
+            .setTitle(getString(R.string.dialog_create_drive_title))
             .setView(inputName)
-            .setPositiveButton("Buat & Pilih") { _, _ ->
+            .setPositiveButton(getString(R.string.btn_create_and_select)) { _, _ ->
                 val name = inputName.text.toString().trim()
                 if (name.isNotEmpty()) {
                     lifecycleScope.launch {
                         try {
-                            binding.txtStatus?.text = "Membuat folder '$name' di Drive..."
+                            binding.txtStatus?.text =
+                                getString(R.string.status_creating_drive_folder, name)
                             val created = driveService.createFolder(name, "root")
                             driveService.saveSelectedDriveFolder(created)
-                            binding.btnSelectDriveFolder?.text = "Drive: ${created.name}"
+                            binding.btnSelectDriveFolder?.text =
+                                getString(R.string.chip_drive_folder, created.name)
                             updateSelectedCountStatus()
-                            Toast.makeText(this@MainActivity, "Folder '${created.name}' dipilih", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                this@MainActivity,
+                                getString(R.string.toast_drive_folder_created, created.name),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         } catch (e: Exception) {
-                            Toast.makeText(this@MainActivity, "Gagal membuat folder: ${e.message}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(
+                                this@MainActivity,
+                                getString(R.string.toast_drive_folder_create_failed, e.message ?: ""),
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     }
                 }
             }
-            .setNegativeButton("Batal", null)
+            .setNegativeButton(getString(R.string.btn_cancel), null)
             .show()
     }
 
     private fun showOpenSortedResultDialog() {
-        val options = mutableListOf("Buka Folder Lokal ($lastLocalSortedRelPath)")
+        val options = mutableListOf(getString(R.string.result_opt_local, lastLocalSortedRelPath))
         if (!lastDriveSortedFolderId.isNullOrBlank()) {
-            options.add("Buka Folder di Google Drive")
+            options.add(getString(R.string.result_opt_drive))
         }
 
         if (options.size == 1) {
             openLocalSortedFolder(lastLocalSortedRelPath)
         } else {
             MaterialAlertDialogBuilder(this)
-                .setTitle("Buka Lokasi Hasil Sortir")
+                .setTitle(getString(R.string.dialog_open_result_title))
                 .setItems(options.toTypedArray()) { _, which ->
                     if (which == 0) {
                         openLocalSortedFolder(lastLocalSortedRelPath)
@@ -880,7 +960,7 @@ class MainActivity : AppCompatActivity() {
                         openGoogleDriveFolder(lastDriveSortedFolderId!!)
                     }
                 }
-                .setNegativeButton("Tutup", null)
+                .setNegativeButton(getString(R.string.btn_close), null)
                 .show()
         }
     }
@@ -903,9 +983,17 @@ class MainActivity : AppCompatActivity() {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 startActivity(galleryIntent)
-                Toast.makeText(this, "Tersimpan di: Internal Storage/$relativePath", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this,
+                    getString(R.string.toast_saved_at, relativePath),
+                    Toast.LENGTH_LONG
+                ).show()
             } catch (_: Exception) {
-                Toast.makeText(this, "Lokasi folder: Internal Storage/$relativePath", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this,
+                    getString(R.string.toast_folder_location, relativePath),
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
@@ -918,7 +1006,7 @@ class MainActivity : AppCompatActivity() {
         try {
             startActivity(intent)
         } catch (_: Exception) {
-            Toast.makeText(this, "Tidak ada browser atau aplikasi Drive terpasang.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_no_drive_app), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -926,5 +1014,12 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
         unregisterReceiver(usbReceiver)
         sources.forEach { it.disconnect() }
+    }
+
+    private fun ensureDefaultEnglishLocale() {
+        val currentLocales = AppCompatDelegate.getApplicationLocales()
+        if (currentLocales.isEmpty) {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en"))
+        }
     }
 }

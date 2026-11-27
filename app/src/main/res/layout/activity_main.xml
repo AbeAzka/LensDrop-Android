@@ -33,7 +33,7 @@
                 <ImageView
                     android:layout_width="30dp"
                     android:layout_height="30dp"
-                    android:contentDescription="Logo LensDrop"
+                    android:contentDescription="@string/cd_logo"
                     android:src="@drawable/logo" />
 
                 <LinearLayout
@@ -52,7 +52,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="LensDrop"
+                            android:text="@string/app_name"
                             android:textColor="@color/text_primary"
                             android:textSize="16sp"
                             android:textStyle="bold" />
@@ -77,7 +77,7 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:singleLine="true"
-                        android:text="By Indodev Studio"
+                        android:text="@string/subtitle_studio"
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -89,7 +89,7 @@
                     android:layout_height="32dp"
                     android:layout_marginEnd="6dp"
                     android:background="@color/bg_subtle"
-                    android:contentDescription="Foto Profil Google"
+                    android:contentDescription="@string/cd_google_avatar"
                     android:padding="1dp"
                     android:scaleType="centerCrop"
                     android:visibility="gone"
@@ -103,7 +103,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
                     android:layout_marginEnd="6dp"
-                    android:text="Login Drive"
+                    android:text="@string/btn_login_drive"
                     android:textSize="11.5sp"
                     app:cornerRadius="8dp" />
 
@@ -112,7 +112,7 @@
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="38dp"
                     android:layout_height="36dp"
-                    android:contentDescription="Pengaturan"
+                    android:contentDescription="@string/cd_settings"
                     android:insetLeft="0dp"
                     android:insetRight="0dp"
                     android:padding="0dp"
@@ -172,7 +172,7 @@
                             android:layout_marginStart="6dp"
                             android:minWidth="0dp"
                             android:paddingHorizontal="10dp"
-                            android:text="Scan"
+                            android:text="@string/btn_scan"
                             android:textSize="12sp"
                             app:cornerRadius="8dp"
                             app:icon="@drawable/ic_refresh"
@@ -187,7 +187,7 @@
                             android:backgroundTint="@color/brand_primary"
                             android:minWidth="0dp"
                             android:paddingHorizontal="10dp"
-                            android:text="Folder"
+                            android:text="@string/btn_folder"
                             android:textSize="12sp"
                             app:cornerRadius="8dp"
                             app:icon="@drawable/ic_folder_open"
@@ -213,7 +213,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:checked="true"
-                                android:text="Pisah Foto/Video"
+                                android:text="@string/chip_separate_type"
                                 android:textSize="11.5sp" />
 
                             <com.google.android.material.chip.Chip
@@ -222,7 +222,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:checked="true"
-                                android:text="Folder Tanggal"
+                                android:text="@string/chip_group_date"
                                 android:textSize="11.5sp" />
 
                             <com.google.android.material.chip.Chip
@@ -230,7 +230,7 @@
                                 style="@style/Widget.Material3.Chip.Filter"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Seri Kamera"
+                                android:text="@string/chip_group_model"
                                 android:textSize="11.5sp" />
 
                             <com.google.android.material.chip.Chip
@@ -239,7 +239,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:checked="true"
-                                android:text="Sync Google Drive"
+                                android:text="@string/chip_sync_drive"
                                 android:textSize="11.5sp" />
 
                             <com.google.android.material.chip.Chip
@@ -247,7 +247,7 @@
                                 style="@style/Widget.Material3.Chip.Assist"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Drive: LensDrop"
+                                android:text="@string/chip_drive_default"
                                 android:textSize="11.5sp"
                                 app:chipIcon="@drawable/ic_folder_open"
                                 app:chipIconSize="16dp" />
@@ -271,7 +271,7 @@
                             android:drawableStart="@drawable/ic_search"
                             android:drawablePadding="6dp"
                             android:drawableTint="@color/text_secondary"
-                            android:hint="Cari nama file..."
+                            android:hint="@string/hint_search_media"
                             android:imeOptions="actionSearch"
                             android:inputType="text"
                             android:paddingHorizontal="10dp"
@@ -288,7 +288,7 @@
                             android:layout_marginStart="6dp"
                             android:minWidth="0dp"
                             android:paddingHorizontal="8dp"
-                            android:text="Pilih Semua"
+                            android:text="@string/btn_select_all"
                             android:textSize="11.5sp" />
                     </LinearLayout>
                 </LinearLayout>
@@ -321,7 +321,7 @@
                 <ImageView
                     android:layout_width="52dp"
                     android:layout_height="52dp"
-                    android:contentDescription="Ikon Kamera"
+                    android:contentDescription="@string/cd_camera_icon"
                     android:src="@drawable/ic_camera"
                     app:tint="@color/brand_primary" />
 
@@ -329,7 +329,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Belum Ada Media Dimuat"
+                    android:text="@string/empty_title"
                     android:textColor="@color/text_primary"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -339,7 +339,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:gravity="center"
-                    android:text="Colokkan kamera via USB OTG, hubungkan kamera Wi-Fi, atau pilih folder dari penyimpanan HP."
+                    android:text="@string/empty_desc"
                     android:textColor="@color/text_secondary"
                     android:textSize="12.5sp" />
 
@@ -355,7 +355,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="38dp"
                         android:layout_marginEnd="8dp"
-                        android:text="Wi-Fi Kamera"
+                        android:text="@string/btn_wifi_camera"
                         android:textSize="12sp"
                         app:cornerRadius="8dp"
                         app:icon="@drawable/ic_wifi"
@@ -367,7 +367,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="38dp"
                         android:backgroundTint="@color/brand_primary"
-                        android:text="Pilih Folder"
+                        android:text="@string/btn_pick_folder"
                         android:textSize="12sp"
                         app:cornerRadius="8dp"
                         app:icon="@drawable/ic_folder_open"
@@ -416,7 +416,7 @@
                         android:layout_weight="1"
                         android:ellipsize="end"
                         android:maxLines="2"
-                        android:text="0 file dipilih • Siap"
+                        android:text="@string/status_ready_initial"
                         android:textColor="@color/text_secondary"
                         android:textSize="11.5sp" />
 
@@ -428,7 +428,7 @@
                         android:layout_marginStart="6dp"
                         android:minWidth="0dp"
                         android:paddingHorizontal="10dp"
-                        android:text="Hasil"
+                        android:text="@string/btn_result"
                         android:textSize="12sp"
                         android:visibility="gone"
                         app:cornerRadius="8dp"
@@ -442,7 +442,7 @@
                         android:layout_height="40dp"
                         android:layout_marginStart="6dp"
                         android:backgroundTint="@color/status_success"
-                        android:text="Sortir &amp; Upload"
+                        android:text="@string/btn_sort_upload"
                         android:textSize="12sp"
                         app:cornerRadius="8dp" />
                 </LinearLayout>

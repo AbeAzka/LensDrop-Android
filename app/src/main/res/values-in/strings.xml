@@ -1,0 +1,138 @@
+<resources>
+    <string name="app_name">LensDrop</string>
+    <string name="app_name_studio">LensDrop Studio</string>
+    <string name="subtitle_studio">Oleh Indodev Studio</string>
+    <string name="splash_from">dari</string>
+    <string name="splash_studio">Indodev Studio</string>
+
+    <!-- Top Bar & Auth -->
+    <string name="cd_logo">Logo LensDrop</string>
+    <string name="cd_google_avatar">Foto Profil Google</string>
+    <string name="cd_settings">Pengaturan</string>
+    <string name="btn_login_drive">Login Drive</string>
+    <string name="status_connected">Terhubung</string>
+    <string name="dialog_drive_account_title">Akun Google Drive</string>
+    <string name="dialog_drive_account_msg">Terhubung sebagai %1$s\n(%2$s)</string>
+    <string name="btn_close">Tutup</string>
+    <string name="btn_logout">Logout</string>
+    <string name="toast_signed_in_as">Login sebagai %1$s</string>
+    <string name="toast_google_signin_failed">Login Google gagal: %1$s</string>
+
+    <!-- Controls & Chips -->
+    <string name="btn_scan">Scan</string>
+    <string name="btn_folder">Folder</string>
+    <string name="chip_separate_type">Pisah Foto/Video</string>
+    <string name="chip_group_date">Folder Tanggal</string>
+    <string name="chip_group_model">Seri Kamera</string>
+    <string name="chip_sync_drive">Sync Google Drive</string>
+    <string name="chip_drive_default">Drive: LensDrop (Default)</string>
+    <string name="chip_drive_folder">Drive: %1$s</string>
+    <string name="hint_search_media">Cari nama file...</string>
+    <string name="hint_search_media_short">Cari file...</string>
+    <string name="btn_select_all">Pilih Semua</string>
+    <string name="btn_deselect_all">Batal Pilih</string>
+
+    <!-- Empty State -->
+    <string name="cd_camera_icon">Ikon Kamera</string>
+    <string name="empty_title">Belum Ada Media Dimuat</string>
+    <string name="empty_desc">Colokkan kamera via USB OTG, hubungkan kamera Wi-Fi, atau pilih folder dari penyimpanan HP.</string>
+    <string name="empty_desc_short">Hubungkan kamera USB/Wi-Fi atau pilih folder lokal.</string>
+    <string name="btn_wifi_camera">Wi-Fi Kamera</string>
+    <string name="btn_pick_folder">Pilih Folder</string>
+
+    <!-- Bottom Bar & Status -->
+    <string name="btn_result">Hasil</string>
+    <string name="btn_sort_upload">Sortir &amp; Upload</string>
+    <string name="status_ready_initial">0 file dipilih • Siap</string>
+    <string name="status_selected_count">%1$d dari %2$d file dipilih • Siap</string>
+    <string name="status_usb_not_found">Kamera USB tidak ditemukan • Pilih Folder atau Wi-Fi</string>
+    <string name="status_searching_wifi">Mencari kamera di jaringan Wi-Fi...</string>
+    <string name="status_wifi_not_found">Kamera Wi-Fi tidak ditemukan</string>
+    <string name="status_scanning_source">Memindai %1$s...</string>
+    <string name="status_scan_failed">Gagal memindai sumber media</string>
+    <string name="spinner_no_source">Belum ada sumber terhubung...</string>
+
+    <!-- Media Card -->
+    <string name="cd_media_thumbnail">Thumbnail Media</string>
+    <string name="cd_video_preview">Pratinjau Video</string>
+    <string name="badge_edited">Edited</string>
+    <string name="btn_edit">Edit</string>
+    <string name="btn_play">Putar</string>
+    <string name="media_status_ready">Siap Export</string>
+    <string name="media_status_saved">Tersimpan ✓</string>
+    <string name="media_status_saved_drive">Tersimpan &amp; Drive ✓</string>
+    <string name="media_status_failed">Gagal: %1$s</string>
+
+    <!-- Settings Sheet -->
+    <string name="settings_title">Pengaturan LensDrop Studio</string>
+    <string name="settings_subtitle">Tampilan, koneksi kamera Wi-Fi, dan penyimpanan sementara</string>
+    <string name="settings_theme_label">Tema Antarmuka</string>
+    <string name="theme_system">Sistem</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_language_label">Bahasa Aplikasi</string>
+    <string name="settings_wifi_label">Koneksi Nirkabel Kamera</string>
+    <string name="btn_connect_wifi_camera">Hubungkan Kamera via Wi-Fi (PTP/IP)</string>
+    <string name="settings_storage_label">Penyimpanan &amp; Pemeliharaan</string>
+    <string name="btn_clear_cache">Bersihkan Cache Staging Sementara</string>
+    <string name="settings_footer">LensDrop Studio • Dikembangkan oleh Indodev Studio</string>
+    <string name="toast_cache_cleared">Cache dibersihkan (%1$d file sementara dihapus)</string>
+
+    <!-- Photo Editor Sheet -->
+    <string name="editor_title_fmt">Edit Foto — %1$s</string>
+    <string name="btn_reset">Reset</string>
+    <string name="cd_edit_preview">Pratinjau Edit</string>
+    <string name="btn_flip">Flip</string>
+    <string name="preset_original">Original</string>
+    <string name="preset_vivid">Vivid</string>
+    <string name="preset_bw">B&amp;W Classic</string>
+    <string name="preset_cinematic">Cinematic</string>
+    <string name="preset_bright">Bright Pop</string>
+    <string name="label_brightness">Brightness</string>
+    <string name="label_contrast">Contrast</string>
+    <string name="label_saturation">Saturation</string>
+    <string name="label_jpeg_quality">Kualitas Ekspor JPEG</string>
+    <string name="btn_apply_edit">Simpan Perubahan ke Antrean</string>
+    <string name="toast_preview_failed">Gagal memuat pratinjau: %1$s</string>
+
+    <!-- Dialogs & Batch Export -->
+    <string name="dialog_wifi_title">Hubungkan Kamera Wi-Fi (PTP/IP)</string>
+    <string name="dialog_wifi_msg">Pastikan HP terhubung ke Wi-Fi/Hotspot kamera, lalu masukkan IP kamera:</string>
+    <string name="dialog_wifi_hint">Contoh: 192.168.1.2</string>
+    <string name="btn_connect">Hubungkan</string>
+    <string name="btn_auto_scan_wifi">Auto Scan Wi-Fi</string>
+    <string name="btn_cancel">Batal</string>
+    <string name="toast_wifi_not_detected">Kamera Wi-Fi tidak terdeteksi.</string>
+    <string name="toast_read_media_failed">Gagal membaca media: %1$s</string>
+    <string name="status_preparing_video">Menyiapkan pratinjau video %1$s...</string>
+    <string name="status_preparing_photo">Menyiapkan pratinjau %1$s...</string>
+    <string name="toast_no_file_selected">Tidak ada file yang dipilih.</string>
+    <string name="toast_select_source_first">Pilih kamera atau folder terlebih dahulu.</string>
+    <string name="status_batch_fetching">[%1$d/%2$d] Mengambil %3$s...</string>
+    <string name="status_batch_rendering">[%1$d/%2$d] Merender edit %3$s...</string>
+    <string name="status_batch_saving">[%1$d/%2$d] Menyimpan %3$s...</string>
+    <string name="status_batch_uploading">[%1$d/%2$d] Mengunggah %3$s ke Drive...</string>
+    <string name="status_batch_done">Selesai! %1$d file diproses ke %2$s</string>
+
+    <!-- Drive Folder Picker & Result -->
+    <string name="toast_login_drive_first">Silakan Login Drive terlebih dahulu.</string>
+    <string name="status_loading_drive_folders">Memuat daftar folder Google Drive...</string>
+    <string name="drive_opt_create_new">+ Buat Folder Baru di Drive...</string>
+    <string name="drive_opt_default">Default (Root / LensDrop)</string>
+    <string name="dialog_pick_drive_folder_title">Pilih Folder Tujuan Google Drive</string>
+    <string name="toast_drive_folder_reset">Folder Drive direset ke default</string>
+    <string name="toast_drive_folder_selected">Target Drive: %1$s</string>
+    <string name="toast_drive_folders_failed">Gagal memuat folder Drive: %1$s</string>
+    <string name="dialog_create_drive_title">Buat Folder Google Drive Baru</string>
+    <string name="dialog_create_drive_hint">Nama folder baru (misal: Liputan Wisuda 2026)</string>
+    <string name="btn_create_and_select">Buat &amp; Pilih</string>
+    <string name="status_creating_drive_folder">Membuat folder \'%1$s\' di Drive...</string>
+    <string name="toast_drive_folder_created">Folder \'%1$s\' dipilih</string>
+    <string name="toast_drive_folder_create_failed">Gagal membuat folder: %1$s</string>
+    <string name="result_opt_local">Buka Folder Lokal (%1$s)</string>
+    <string name="result_opt_drive">Buka Folder di Google Drive</string>
+    <string name="dialog_open_result_title">Buka Lokasi Hasil Sortir</string>
+    <string name="toast_saved_at">Tersimpan di: Internal Storage/%1$s</string>
+    <string name="toast_folder_location">Lokasi folder: Internal Storage/%1$s</string>
+    <string name="toast_no_drive_app">Tidak ada browser atau aplikasi Drive terpasang.</string>
+</resources>

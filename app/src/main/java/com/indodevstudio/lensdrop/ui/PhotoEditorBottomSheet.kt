@@ -58,8 +58,7 @@ class PhotoEditorBottomSheet(
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        binding.txtEditorTitle.text = "Edit Foto — ${mediaItem.fileName}"
-
+        binding.txtEditorTitle.text = getString(R.string.editor_title_fmt, mediaItem.fileName)
         syncUiFromSettings()
         refreshPreview()
         setupListeners()
@@ -201,7 +200,7 @@ class PhotoEditorBottomSheet(
                 // Abaikan: pembatalan normal karena slider digeser ke nilai baru
             } catch (e: Exception) {
                 context?.let {
-                    Toast.makeText(it, "Gagal memuat pratinjau: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(it, it.getString(R.string.toast_preview_failed, e.message ?: ""), Toast.LENGTH_SHORT).show()
                 }
             }
         }
