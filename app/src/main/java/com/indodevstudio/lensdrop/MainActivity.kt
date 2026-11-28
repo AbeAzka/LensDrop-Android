@@ -4,7 +4,12 @@ import android.app.PendingIntent
 import android.content.*
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.media.MediaMetadataRetriever
@@ -19,6 +24,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -38,7 +44,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
 import coil.load
 import coil.transform.CircleCropTransformation
@@ -46,16 +54,20 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.common.api.ApiException
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.indodevstudio.lensdrop.billing.BillingManager
+import com.indodevstudio.lensdrop.billing.ProFeatureConfig
 import com.indodevstudio.lensdrop.databinding.ActivityMainBinding
 import com.indodevstudio.lensdrop.models.CameraMediaItem
 import com.indodevstudio.lensdrop.services.*
 import com.indodevstudio.lensdrop.ui.MediaGridAdapter
 import com.indodevstudio.lensdrop.ui.PhotoEditorBottomSheet
+import com.indodevstudio.lensdrop.ui.ProUpgradeBottomSheet
 import com.indodevstudio.lensdrop.ui.SettingsBottomSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -66,10 +78,12 @@ class MainActivity : AppCompatActivity() {
     private val visibleMediaItems = mutableListOf<CameraMediaItem>()
     private lateinit var mediaAdapter: MediaGridAdapter
 
+    private lateinit var billingManager: BillingManager
     private lateinit var sorterService: MediaSorterService
     private val editorService = PhotoEditorService()
     private lateinit var driveService: GoogleDriveSyncService
     private var suppressSpinnerSelection = false
+    private var appVersionBaseText = "v0.2.0"
 
     // Simpan lokasi hasil sortir terakhir untuk tombol "Result" / "Hasil"
     private var lastLocalSortedRelPath: String = "Pictures/LensDrop"
@@ -77,6 +91,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val ACTION_USB_PERMISSION = "com.indodevstudio.lensdrop.USB_PERMISSION"
+        private const val PREFS_PRO_OPTIONS = "lensdrop_pro_options"
     }
 
     private val openFolderLauncher = registerForActivityResult(
@@ -158,6 +173,7 @@ class MainActivity : AppCompatActivity() {
 
         sorterService = MediaSorterService(this)
         driveService = GoogleDriveSyncService(this)
+        billingManager = BillingManager(this, lifecycleScope)
 
         // Setup Grid & Adapter RecyclerView
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -182,21 +198,92 @@ class MainActivity : AppCompatActivity() {
         )
 
         setupAppVersionBadge()
+        observeProStatus()
         setupListeners()
+        billingManager.startConnection()
         refreshSourceSpinner()
         updateGoogleAuthUi(driveService.getSignedInAccount())
         scanUsbCameras()
     }
 
+    /**
+     * Pantau perubahan status Pro secara real-time (termasuk setelah transaksi Google Play selesai)
+     */
+    private fun observeProStatus() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                billingManager.isPro.collect { isPro ->
+                    updateProBadgeUi(isPro)
+                    // Jika status kembali ke Basic/Free, pastikan chip sortir Pro dimatikan
+                    if (!isPro && binding.chipGroupModel.isChecked) {
+                        binding.chipGroupModel.isChecked = false
+                    }
+                }
+            }
+        }
+    }
+
+    private fun updateProBadgeUi(isPro: Boolean) {
+        if (isPro) {
+            binding.txtAppVersion.text = "$appVersionBaseText • PRO"
+            binding.txtAppVersion.setTextColor(Color.parseColor("#00D2FF"))
+        } else {
+            binding.txtAppVersion.text = appVersionBaseText
+            binding.txtAppVersion.setTextColor(Color.parseColor("#94A3B8"))
+        }
+    }
+
+    private fun showPaywall(reason: String? = null) {
+        ProUpgradeBottomSheet(billingManager, reason)
+            .show(supportFragmentManager, "ProUpgradeBottomSheet")
+    }
+
     private fun setupListeners() {
+        binding.txtAppVersion.setOnClickListener {
+            if (!billingManager.isPro.value) {
+                showPaywall()
+            } else {
+                showProWorkflowOptionsDialog()
+            }
+        }
+
         binding.btnScanCamera.setOnClickListener { scanUsbCameras() }
         binding.btnPickFolder.setOnClickListener { openFolderLauncher.launch(null) }
         binding.btnEmptyFolder.setOnClickListener { openFolderLauncher.launch(null) }
         binding.btnEmptyWifi.setOnClickListener { showWifiCameraDialog() }
         binding.btnStartProcess.setOnClickListener { startBatchExport() }
 
+        // 3. Gate langsung saat user mengetuk chip Sortir Model Kamera / EXIF (Fitur Pro)
+        binding.chipGroupModel.setOnCheckedChangeListener { buttonView, isChecked ->
+            if (isChecked && !billingManager.isPro.value) {
+                buttonView.isChecked = false
+                showPaywall(getString(R.string.pro_gate_advanced_sort))
+            }
+        }
+
+        // Long-press pada chip Sortir Model Kamera untuk mengatur Template Folder, Watermark & Auto-Sync (Fitur Pro)
+        binding.chipGroupModel.setOnLongClickListener {
+            if (!billingManager.isPro.value) {
+                showPaywall(getString(R.string.pro_gate_advanced_sort))
+            } else {
+                showProWorkflowOptionsDialog()
+            }
+            true
+        }
+
+        // Long-press pada chip Sync Drive untuk mengaktifkan Auto-Sync langsung saat kamera terdeteksi (Fitur Pro)
+        binding.chipSyncDrive.setOnLongClickListener {
+            if (!billingManager.isPro.value) {
+                showPaywall(getString(R.string.pro_gate_drive_hierarchy))
+            } else {
+                showProWorkflowOptionsDialog()
+            }
+            true
+        }
+
         binding.btnSettings.setOnClickListener {
             SettingsBottomSheet(
+                billingManager = billingManager,
                 onConnectWifiClicked = { showWifiCameraDialog() },
                 onCacheCleared = {
                     allMediaItems.forEach { it.localCachedPath = null }
@@ -263,6 +350,67 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Dialog khusus Pro untuk mengatur:
+     * - Template Folder Event Kustom (#3)
+     * - Auto-Rename Timestamp EXIF (#3)
+     * - Watermark Studio Otomatis (#4)
+     * - Auto-Sync Google Drive saat kamera terhubung (#5)
+     */
+    private fun showProWorkflowOptionsDialog() {
+        val d = resources.displayMetrics.density
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * d).toInt(), (12 * d).toInt(), (20 * d).toInt(), (4 * d).toInt())
+        }
+
+        val edtEvent = EditText(this).apply {
+            hint = "Custom Event Folder (e.g. Wedding_John)"
+            setText(getSavedCustomEventTemplate())
+        }
+
+        val edtWatermark = EditText(this).apply {
+            hint = "Studio Watermark Text (e.g. Shot by Indodev Studio)"
+            setText(getSavedStudioWatermark())
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (8 * d).toInt() }
+        }
+
+        val chkTimestamp = CheckBox(this).apply {
+            text = "Auto-rename file with EXIF timestamp"
+            isChecked = isAutoRenameTimestampEnabled()
+            setPadding(0, (12 * d).toInt(), 0, 0)
+        }
+
+        val chkAutoSyncDrive = CheckBox(this).apply {
+            text = "Auto-sync new camera shots to Google Drive"
+            isChecked = isAutoDriveSyncEnabled()
+            setPadding(0, (8 * d).toInt(), 0, 0)
+        }
+
+        container.addView(edtEvent)
+        container.addView(edtWatermark)
+        container.addView(chkTimestamp)
+        container.addView(chkAutoSyncDrive)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("LensDrop Pro Workflow")
+            .setView(container)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                getSharedPreferences(PREFS_PRO_OPTIONS, Context.MODE_PRIVATE).edit()
+                    .putString("custom_event_template", edtEvent.text.toString().trim())
+                    .putString("studio_watermark_text", edtWatermark.text.toString().trim())
+                    .putBoolean("auto_rename_timestamp", chkTimestamp.isChecked)
+                    .putBoolean("auto_drive_sync", chkAutoSyncDrive.isChecked)
+                    .apply()
+                Toast.makeText(this, "Pro workflow settings saved", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(getString(R.string.btn_cancel), null)
+            .show()
+    }
+
     private fun applyMediaFilter() {
         val query = binding.edtSearchMedia.text?.toString()?.trim().orEmpty()
         visibleMediaItems.clear()
@@ -282,8 +430,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateSelectedCountStatus() {
         val selectedCount = allMediaItems.count { it.isSelected }
-        binding.txtStatus?.text =
+        val isPro = billingManager.isPro.value
+
+        binding.txtStatus?.text = if (!isPro && selectedCount > ProFeatureConfig.FREE_MAX_BATCH_FILES) {
+            "${getString(R.string.status_selected_count, selectedCount, allMediaItems.size)} (Free limit: ${ProFeatureConfig.FREE_MAX_BATCH_FILES})"
+        } else {
             getString(R.string.status_selected_count, selectedCount, allMediaItems.size)
+        }
+
         val allSelected = visibleMediaItems.isNotEmpty() && visibleMediaItems.all { it.isSelected }
         binding.btnToggleSelectAll.text =
             getString(if (allSelected) R.string.btn_deselect_all else R.string.btn_select_all)
@@ -336,21 +490,81 @@ class MainActivity : AppCompatActivity() {
         loadMediaFromSource(localSource)
     }
 
+    /**
+     * 6. Multi-Camera Wi-Fi Profile:
+     * - Basic: maksimal 1 kamera Wi-Fi aktif & input IP manual
+     * - Pro: simpan profil nama kamera + IP favorit & hubungkan banyak kamera sekaligus
+     */
     private fun showWifiCameraDialog() {
+        val isPro = billingManager.isPro.value
+        val activeWifiCount = sources.count { it.connectionType == "Wi-Fi" }
+        if (!isPro && activeWifiCount >= 1) {
+            showPaywall(getString(R.string.pro_gate_multi_camera))
+            return
+        }
+
+        val d = resources.displayMetrics.density
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * d).toInt(), (12 * d).toInt(), (20 * d).toInt(), (4 * d).toInt())
+        }
+
+        val inputProfileName = EditText(this).apply {
+            hint = if (isPro) "Camera Profile Name (e.g. Canon R6 / Sony A7IV)" else "Camera Profile Name (Pro)"
+            isEnabled = isPro
+        }
+
         val inputIp = EditText(this).apply {
             hint = getString(R.string.dialog_wifi_hint)
             setText("192.168.1.2")
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (8 * d).toInt() }
+        }
+
+        container.addView(inputProfileName)
+        container.addView(inputIp)
+
+        val savedProfiles = getSavedCameraProfiles()
+        if (isPro && savedProfiles.isNotEmpty()) {
+            val txtSavedLabel = TextView(this).apply {
+                text = "Saved Camera Profiles (Tap to select):"
+                textSize = 12f
+                setTextColor(Color.parseColor("#38BDF8"))
+                setPadding(0, (12 * d).toInt(), 0, (4 * d).toInt())
+            }
+            container.addView(txtSavedLabel)
+
+            savedProfiles.forEach { (name, ip) ->
+                val txtProfile = TextView(this).apply {
+                    text = "• $name ($ip)"
+                    textSize = 13.5f
+                    setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
+                    setOnClickListener {
+                        inputProfileName.setText(name)
+                        inputIp.setText(ip)
+                    }
+                }
+                container.addView(txtProfile)
+            }
         }
 
         MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.dialog_wifi_title))
             .setMessage(getString(R.string.dialog_wifi_msg))
-            .setView(inputIp)
+            .setView(container)
             .setPositiveButton(getString(R.string.btn_connect)) { _, _ ->
                 val ip = inputIp.text.toString().trim()
+                val profileName = inputProfileName.text.toString().trim()
                 if (ip.isNotEmpty()) {
+                    if (isPro && profileName.isNotEmpty()) {
+                        saveCameraProfile(profileName, ip)
+                    }
                     val wifiSource = WifiPtpIpCameraSource(ip)
-                    sources.removeAll { it.connectionType == "Wi-Fi" }
+                    if (!isPro) {
+                        sources.removeAll { it.connectionType == "Wi-Fi" }
+                    }
                     sources.add(wifiSource)
                     selectSourceInSpinner(sources.lastIndex)
                     loadMediaFromSource(wifiSource)
@@ -369,7 +583,9 @@ class MainActivity : AppCompatActivity() {
                         binding.txtStatus?.text = getString(R.string.status_wifi_not_found)
                     } else {
                         val wifiSource = WifiPtpIpCameraSource(ips.first())
-                        sources.removeAll { it.connectionType == "Wi-Fi" }
+                        if (!isPro) {
+                            sources.removeAll { it.connectionType == "Wi-Fi" }
+                        }
                         sources.add(wifiSource)
                         selectSourceInSpinner(sources.lastIndex)
                         loadMediaFromSource(wifiSource)
@@ -388,6 +604,19 @@ class MainActivity : AppCompatActivity() {
                 allMediaItems.clear()
                 allMediaItems.addAll(scanned)
                 applyMediaFilter()
+
+                // 5. Auto-Sync Google Drive Pro: otomatis ekspor & unggah saat media kamera ditemukan
+                if (billingManager.isPro.value &&
+                    isAutoDriveSyncEnabled() &&
+                    binding.chipSyncDrive.isChecked &&
+                    driveService.getSignedInAccount() != null &&
+                    allMediaItems.isNotEmpty()
+                ) {
+                    allMediaItems.forEach { it.isSelected = true }
+                    mediaAdapter.notifyDataSetChanged()
+                    updateSelectedCountStatus()
+                    startBatchExport()
+                }
             } catch (e: Exception) {
                 Toast.makeText(
                     this@MainActivity,
@@ -427,6 +656,12 @@ class MainActivity : AppCompatActivity() {
         val activeSource = getActiveSource() ?: return
         val isVideo = item.mediaType.equals("Video", ignoreCase = true)
 
+        // 2. Dukungan Penuh File RAW hanya untuk Pro
+        if (!billingManager.isPro.value && ProFeatureConfig.isRawFile(item.fileName)) {
+            showPaywall(getString(R.string.pro_gate_raw_support))
+            return
+        }
+
         lifecycleScope.launch {
             binding.txtStatus?.text = if (isVideo) {
                 getString(R.string.status_preparing_video, item.fileName)
@@ -458,6 +693,32 @@ class MainActivity : AppCompatActivity() {
                     PhotoEditorBottomSheet(item, localPath) { updatedSettings ->
                         item.editSettings = updatedSettings
                         mediaAdapter.notifyItemChanged(position)
+
+                        // 4. Batch Apply Edits (Pro): tawarkan salin edit ke semua foto terpilih lainnya
+                        val otherSelectedPhotos = allMediaItems.filter {
+                            it.isSelected &&
+                                    it.id != item.id &&
+                                    !it.mediaType.equals("Video", ignoreCase = true) &&
+                                    !ProFeatureConfig.isRawFile(it.fileName)
+                        }
+                        if (otherSelectedPhotos.isNotEmpty() && billingManager.isPro.value) {
+                            MaterialAlertDialogBuilder(this@MainActivity)
+                                .setTitle("Batch Apply Edits (Pro)")
+                                .setMessage("Apply these edits to ${otherSelectedPhotos.size} other selected photos?")
+                                .setPositiveButton("Apply All") { _, _ ->
+                                    otherSelectedPhotos.forEach { target ->
+                                        target.editSettings = updatedSettings
+                                    }
+                                    mediaAdapter.notifyDataSetChanged()
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "Edits applied to ${otherSelectedPhotos.size} photos",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                                .setNegativeButton(getString(R.string.btn_close), null)
+                                .show()
+                        }
                     }.show(supportFragmentManager, "PhotoEditorBottomSheet")
                 }
             } catch (e: Exception) {
@@ -476,7 +737,6 @@ class MainActivity : AppCompatActivity() {
         val screenH = resources.displayMetrics.heightPixels
         val density = resources.displayMetrics.density
 
-        // Batas area video agar Judul, ControlsBar (48dp), dan Tombol Tutup selalu muat di layar
         val maxVideoWidth = if (isDeviceLandscape) (screenW * 0.65f).toInt() else (screenW * 0.84f).toInt()
         val maxVideoHeight = if (isDeviceLandscape) (screenH * 0.42f).toInt() else (screenH * 0.48f).toInt()
 
@@ -484,7 +744,6 @@ class MainActivity : AppCompatActivity() {
         var rawVideoW = 0
         var rawVideoH = 0
 
-        // Baca dimensi asli termasuk orientasi rotasi video (90/270 derajat)
         try {
             val retriever = MediaMetadataRetriever()
             retriever.setDataSource(this, videoUri)
@@ -503,7 +762,6 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
         }
 
-        // Custom VideoView yang menjaga aspek rasio asli video tanpa mendorong controlsBar keluar layar
         val videoView = object : VideoView(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 if (rawVideoW > 0 && rawVideoH > 0) {
@@ -556,7 +814,6 @@ class MainActivity : AppCompatActivity() {
         }
         videoContainer.addView(videoView)
 
-        // Bar Kontrol Play/Pause & SeekBar dengan tinggi eksplisit (48dp) agar tidak pernah terpotong
         val barHeightPx = (48 * density).toInt()
         val controlsBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -698,11 +955,44 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        val isPro = billingManager.isPro.value
+
+        // 1. Transfer & Batch Unlimited (Basic maks 15 file; Pro unlimited)
+        if (!isPro && selected.size > ProFeatureConfig.FREE_MAX_BATCH_FILES) {
+            showPaywall(getString(R.string.pro_gate_batch_limit, ProFeatureConfig.FREE_MAX_BATCH_FILES))
+            return
+        }
+
+        // 2. Dukungan Penuh File RAW (.CR2, .CR3, .ARW, .NEF, .DNG)
+        val hasRaw = selected.any { ProFeatureConfig.isRawFile(it.fileName) }
+        if (!isPro && hasRaw) {
+            showPaywall(getString(R.string.pro_gate_raw_support))
+            return
+        }
+
+        // 3. Sortir Otomatis Model Kamera / EXIF
+        if (!isPro && binding.chipGroupModel.isChecked) {
+            binding.chipGroupModel.isChecked = false
+            showPaywall(getString(R.string.pro_gate_advanced_sort))
+            return
+        }
+
+        // 4. Batch Edit (Basic hanya 1 foto edit per sesi; Pro unlimited batch edit)
+        val editedCount = selected.count { it.hasPendingEdits && it.editSettings != null }
+        if (!isPro && editedCount > 1) {
+            showPaywall(getString(R.string.pro_feat_editor_desc))
+            return
+        }
+
         val activeSource = getActiveSource()
         if (activeSource == null) {
             Toast.makeText(this, getString(R.string.toast_select_source_first), Toast.LENGTH_SHORT).show()
             return
         }
+
+        val customEventName = if (isPro) getSavedCustomEventTemplate() else ""
+        val useTimestampRename = isPro && isAutoRenameTimestampEnabled()
+        val studioWatermark = if (isPro) getSavedStudioWatermark() else ""
 
         binding.btnStartProcess.isEnabled = false
         binding.btnOpenSortedFolder.visibility = View.GONE
@@ -746,6 +1036,20 @@ class MainActivity : AppCompatActivity() {
                         workingFile = editedFile
                     }
 
+                    // 4. Terapkan Studio Watermark otomatis pada foto jika fitur Pro aktif dan teks watermark diisi
+                    if (studioWatermark.isNotEmpty() &&
+                        !item.mediaType.equals("Video", ignoreCase = true) &&
+                        !ProFeatureConfig.isRawFile(item.fileName)
+                    ) {
+                        val watermarkedFile = File(stagingDir, "wm_${item.fileName}")
+                        val applied = withContext(Dispatchers.IO) {
+                            applyStudioWatermarkToImage(workingFile, watermarkedFile, studioWatermark)
+                        }
+                        if (applied) {
+                            workingFile = watermarkedFile
+                        }
+                    }
+
                     binding.txtStatus?.text = getString(
                         R.string.status_batch_saving,
                         done + 1,
@@ -758,9 +1062,9 @@ class MainActivity : AppCompatActivity() {
                             mediaType = item.mediaType,
                             separateType = binding.chipSeparateType.isChecked,
                             groupDate = binding.chipGroupDate.isChecked,
-                            groupModel = binding.chipGroupModel.isChecked,
-                            customEvent = "",
-                            renameTimestamp = false
+                            groupModel = isPro && binding.chipGroupModel.isChecked,
+                            customEvent = customEventName,
+                            renameTimestamp = useTimestampRename
                         )
                     }
                     lastLocalSortedRelPath = sortResult.relativeLocalPath
@@ -794,6 +1098,94 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Render teks watermark studio profesional di pojok kanan bawah gambar ekspor (khusus Pro)
+     */
+    private fun applyStudioWatermarkToImage(source: File, destination: File, watermarkText: String): Boolean {
+        return try {
+            val decoded = BitmapFactory.decodeFile(source.absolutePath) ?: return false
+            val mutable = decoded.copy(Bitmap.Config.ARGB_8888, true)
+            if (mutable != decoded) decoded.recycle()
+
+            val canvas = Canvas(mutable)
+            val textSizePx = (mutable.width.coerceAtLeast(mutable.height) * 0.024f).coerceAtLeast(24f)
+            val marginPx = textSizePx * 1.1f
+
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(215, 255, 255, 255)
+                textSize = textSizePx
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.RIGHT
+                setShadowLayer(textSizePx * 0.2f, 2f, 2f, Color.argb(180, 0, 0, 0))
+            }
+
+            canvas.drawText(
+                watermarkText,
+                mutable.width - marginPx,
+                mutable.height - marginPx,
+                paint
+            )
+
+            FileOutputStream(destination).use { out ->
+                val format = if (source.extension.equals("png", ignoreCase = true)) {
+                    Bitmap.CompressFormat.PNG
+                } else {
+                    Bitmap.CompressFormat.JPEG
+                }
+                mutable.compress(format, 95, out)
+            }
+            mutable.recycle()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun getSavedCustomEventTemplate(): String {
+        return getSharedPreferences(PREFS_PRO_OPTIONS, Context.MODE_PRIVATE)
+            .getString("custom_event_template", "")
+            .orEmpty()
+    }
+
+    private fun getSavedStudioWatermark(): String {
+        return getSharedPreferences(PREFS_PRO_OPTIONS, Context.MODE_PRIVATE)
+            .getString("studio_watermark_text", "")
+            .orEmpty()
+    }
+
+    private fun isAutoRenameTimestampEnabled(): Boolean {
+        return getSharedPreferences(PREFS_PRO_OPTIONS, Context.MODE_PRIVATE)
+            .getBoolean("auto_rename_timestamp", false)
+    }
+
+    private fun isAutoDriveSyncEnabled(): Boolean {
+        return getSharedPreferences(PREFS_PRO_OPTIONS, Context.MODE_PRIVATE)
+            .getBoolean("auto_drive_sync", false)
+    }
+
+    private fun getSavedCameraProfiles(): List<Pair<String, String>> {
+        val raw = getSharedPreferences(PREFS_PRO_OPTIONS, Context.MODE_PRIVATE)
+            .getString("saved_camera_profiles", "")
+            .orEmpty()
+        if (raw.isBlank()) return emptyList()
+        return raw.split(";").mapNotNull { entry ->
+            val parts = entry.split("|")
+            if (parts.size == 2) parts[0] to parts[1] else null
+        }
+    }
+
+    private fun saveCameraProfile(name: String, ip: String) {
+        val current = getSavedCameraProfiles()
+            .filterNot { it.first.equals(name, ignoreCase = true) }
+            .toMutableList()
+        current.add(0, name to ip)
+        val serialized = current.take(8).joinToString(";") { "${it.first}|${it.second}" }
+        getSharedPreferences(PREFS_PRO_OPTIONS, Context.MODE_PRIVATE)
+            .edit()
+            .putString("saved_camera_profiles", serialized)
+            .apply()
+    }
+
     private fun updateGoogleAuthUi(account: GoogleSignInAccount?) {
         val savedFolder = driveService.getSelectedDriveFolder()
         binding.btnSelectDriveFolder?.text = if (savedFolder != null) {
@@ -803,8 +1195,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (account != null) {
-            binding.btnGoogleAuth.text =
-                account.displayName?.substringBefore(" ") ?: getString(R.string.status_connected)
+//            binding.btnGoogleAuth.text =
+//                account.displayName?.substringBefore(" ") ?: getString(R.string.status_connected)
+            binding.btnGoogleAuth.visibility = View.GONE
             binding.txtSubtitle.text = getString(R.string.subtitle_studio)
             binding.imgGoogleAvatar.visibility = View.VISIBLE
 
@@ -822,6 +1215,7 @@ class MainActivity : AppCompatActivity() {
                 binding.imgGoogleAvatar.setImageResource(android.R.drawable.sym_def_app_icon)
             }
         } else {
+            binding.btnGoogleAuth.visibility = View.VISIBLE
             binding.btnGoogleAuth.text = getString(R.string.btn_login_drive)
             binding.txtSubtitle.text = getString(R.string.subtitle_studio)
             binding.imgGoogleAvatar.visibility = View.GONE
@@ -841,10 +1235,17 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
             "0.2.0"
         }
-        binding.txtAppVersion.text = "v$versionName"
+        appVersionBaseText = "v$versionName"
+        updateProBadgeUi(billingManager.isPro.value)
     }
 
     private fun openDriveFolderPicker() {
+        // 5. Auto-Sync & Hierarki Folder Google Drive Kustom (khusus Pro)
+        if (!billingManager.isPro.value) {
+            showPaywall(getString(R.string.pro_gate_drive_hierarchy))
+            return
+        }
+
         if (driveService.getSignedInAccount() == null) {
             Toast.makeText(this, getString(R.string.toast_login_drive_first), Toast.LENGTH_SHORT).show()
             googleSignInLauncher.launch(driveService.getSignInIntent())
@@ -1010,10 +1411,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch {
+            billingManager.refreshActivePurchases()
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         unregisterReceiver(usbReceiver)
         sources.forEach { it.disconnect() }
+        billingManager.endConnection()
     }
 
     private fun ensureDefaultEnglishLocale() {

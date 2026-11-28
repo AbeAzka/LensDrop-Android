@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">LensDrop</string>
+    <string name="app_name">LensDrop Studio</string>
     <string name="app_name_studio">LensDrop Studio</string>
     <string name="subtitle_studio">Oleh Indodev Studio</string>
     <string name="splash_from">dari</string>
@@ -135,4 +135,44 @@
     <string name="toast_saved_at">Tersimpan di: Internal Storage/%1$s</string>
     <string name="toast_folder_location">Lokasi folder: Internal Storage/%1$s</string>
     <string name="toast_no_drive_app">Tidak ada browser atau aplikasi Drive terpasang.</string>
+
+    <string name="pro_paywall_title">Upgrade ke LensDrop Pro</string>
+    <string name="pro_paywall_subtitle">Buka seluruh alur kerja fotografi profesional tanpa batas</string>
+
+    <string name="pro_feat_batch_title">Transfer &amp; Batch Export Unlimited</string>
+    <string name="pro_feat_batch_desc">Ekspor ratusan foto dan video sekaligus tanpa batas 15 file per sesi.</string>
+
+    <string name="pro_feat_raw_title">Dukungan Penuh File Kamera RAW</string>
+    <string name="pro_feat_raw_desc">Pratinjau cepat &amp; transfer penuh untuk format .CR2, .CR3, .ARW, .NEF, dan .DNG.</string>
+
+    <string name="pro_feat_sort_title">Sortir Otomatis &amp; Template Folder Kustom</string>
+    <string name="pro_feat_sort_desc">Sortir berdasarkan Model Kamera / EXIF, nama event kustom, dan auto-rename timestamp.</string>
+
+    <string name="pro_feat_editor_title">Batch Apply Edits &amp; Watermark Studio</string>
+    <string name="pro_feat_editor_desc">Salin pengaturan edit ke puluhan foto sekaligus &amp; pasang logo studio otomatis saat ekspor.</string>
+
+    <string name="pro_feat_drive_title">Auto-Sync Google Drive Pro</string>
+    <string name="pro_feat_drive_desc">Sinkronisasi otomatis di latar belakang ke subfolder hierarki kustom dengan kompresi pintar.</string>
+
+    <string name="pro_feat_camera_title">Multi-Camera Profile</string>
+    <string name="pro_feat_camera_desc">Simpan daftar IP kamera Wi-Fi favorit dan hubungkan cepat tanpa input ulang.</string>
+
+    <string name="pro_plan_yearly_btn">Pro Tahunan — %1$s (Gratis Uji Coba 7 Hari)</string>
+    <string name="pro_plan_semiannual_btn">Studio Pass (6 Bulan) — %1$s</string>
+    <string name="pro_plan_monthly_btn">Pro Bulanan — %1$s</string>
+
+    <string name="pro_gate_batch_limit">Paket Gratis maksimal %1$d file per sesi. Upgrade ke Pro untuk transfer unlimited.</string>
+    <string name="pro_gate_raw_support">Transfer &amp; pratinjau file RAW (.CR2, .CR3, .ARW, .NEF, .DNG) khusus pengguna Pro.</string>
+    <string name="pro_gate_advanced_sort">Sortir Model Kamera / EXIF &amp; template folder kustom khusus pengguna Pro.</string>
+    <string name="pro_gate_batch_edit">Batch Apply Edits &amp; Custom Watermark Studio khusus pengguna Pro.</string>
+    <string name="pro_gate_drive_hierarchy">Folder Drive kustom &amp; auto-sync latar belakang khusus pengguna Pro.</string>
+    <string name="pro_gate_multi_camera">Menyimpan multi-profil kamera Wi-Fi khusus pengguna Pro.</string>
+    <string name="toast_billing_not_ready">Google Play Billing sedang menghubungkan, silakan coba sesaat lagi.</string>
+
+    <string name="pro_badge_active_title">LensDrop Pro Aktif ✓</string>
+    <string name="pro_badge_active_desc">Seluruh fitur Pro, dukungan file RAW &amp; transfer unlimited telah terbuka.</string>
+    <string name="pro_badge_upgrade_title">Upgrade ke LensDrop Pro</string>
+    <string name="pro_badge_upgrade_desc">Buka batch export unlimited, file RAW, sortir EXIF &amp; multi-kamera Wi-Fi.</string>
+    <string name="btn_view_pro_plans">Lihat Paket Pro</string>
+    <string name="pro_plan_lifetime_btn">Lifetime Pro (Sekali Bayar) — %1$s</string>
 </resources>

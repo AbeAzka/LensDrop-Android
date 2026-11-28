@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">LensDrop</string>
+    <string name="app_name">LensDrop Studio</string>
     <string name="app_name_studio">LensDrop Studio</string>
     <string name="subtitle_studio">By Indodev Studio</string>
     <string name="splash_from">from</string>
@@ -135,4 +135,44 @@
     <string name="toast_saved_at">Saved at: Internal Storage/%1$s</string>
     <string name="toast_folder_location">Folder location: Internal Storage/%1$s</string>
     <string name="toast_no_drive_app">No browser or Google Drive app installed.</string>
+
+    <string name="pro_paywall_title">Upgrade to LensDrop Pro</string>
+    <string name="pro_paywall_subtitle">Unlock the complete professional photography workflow</string>
+
+    <string name="pro_feat_batch_title">Unlimited Batch Transfer &amp; Export</string>
+    <string name="pro_feat_batch_desc">Export hundreds of photos and videos at once without the 15-file limit.</string>
+
+    <string name="pro_feat_raw_title">Full Camera RAW Support</string>
+    <string name="pro_feat_raw_desc">Fast preview &amp; transfer for .CR2, .CR3, .ARW, .NEF, and .DNG files.</string>
+
+    <string name="pro_feat_sort_title">Pro Auto-Sorting &amp; Naming Templates</string>
+    <string name="pro_feat_sort_desc">Sort by Camera Model / EXIF, custom event folders, and timestamp auto-rename.</string>
+
+    <string name="pro_feat_editor_title">Batch Apply Edits &amp; Studio Watermark</string>
+    <string name="pro_feat_editor_desc">Copy adjustments across selected photos and embed your studio logo on export.</string>
+
+    <string name="pro_feat_drive_title">Pro Google Drive Auto-Sync</string>
+    <string name="pro_feat_drive_desc">Background auto-sync to custom folder hierarchies with smart compression.</string>
+
+    <string name="pro_feat_camera_title">Multi-Camera Wi-Fi Profiles</string>
+    <string name="pro_feat_camera_desc">Save favorite camera IPs and switch between multiple cameras instantly.</string>
+
+    <string name="pro_plan_yearly_btn">Yearly Pro — %1$s (7-Day Free Trial)</string>
+    <string name="pro_plan_semiannual_btn">Studio Pass (6 Months) — %1$s</string>
+    <string name="pro_plan_monthly_btn">Monthly Pro — %1$s</string>
+
+    <string name="pro_gate_batch_limit">Free plan allows up to %1$d files per batch. Upgrade to Pro for unlimited batch export.</string>
+    <string name="pro_gate_raw_support">RAW camera files (.CR2, .CR3, .ARW, .NEF, .DNG) require LensDrop Pro.</string>
+    <string name="pro_gate_advanced_sort">Camera Model / EXIF sorting and custom templates require LensDrop Pro.</string>
+    <string name="pro_gate_batch_edit">Batch Apply Edits and Custom Studio Watermarks require LensDrop Pro.</string>
+    <string name="pro_gate_drive_hierarchy">Custom Drive folders and background auto-sync require LensDrop Pro.</string>
+    <string name="pro_gate_multi_camera">Saving multiple camera profiles requires LensDrop Pro.</string>
+    <string name="toast_billing_not_ready">Google Play Billing is still connecting, please try again.</string>
+
+    <string name="pro_badge_active_title">LensDrop Pro Active ✓</string>
+    <string name="pro_badge_active_desc">All Pro features, RAW support &amp; unlimited batch transfers are unlocked.</string>
+    <string name="pro_badge_upgrade_title">Upgrade to LensDrop Pro</string>
+    <string name="pro_badge_upgrade_desc">Unlock unlimited batch export, RAW files, EXIF sorting &amp; multi-camera Wi-Fi.</string>
+    <string name="btn_view_pro_plans">View Pro Plans</string>
+    <string name="pro_plan_lifetime_btn">Lifetime Pro (One-Time) — %1$s</string>
 </resources>

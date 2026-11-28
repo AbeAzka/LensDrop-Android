@@ -11,8 +11,8 @@ android {
         applicationId = "com.indodevstudio.lensdrop"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 5
+        versionName = "0.4.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -46,6 +46,10 @@ android {
 }
 
 dependencies {
+
+    val billingVersion = "9.1.0"
+    implementation("com.android.billingclient:billing:$billingVersion")
+
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
