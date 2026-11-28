@@ -175,4 +175,9 @@
     <string name="pro_badge_upgrade_desc">Unlock unlimited batch export, RAW files, EXIF sorting &amp; multi-camera Wi-Fi.</string>
     <string name="btn_view_pro_plans">View Pro Plans</string>
     <string name="pro_plan_lifetime_btn">Lifetime Pro (One-Time) — %1$s</string>
+
+    <string name="btn_restore_purchases">Restore Purchases</string>
+    <string name="btn_restoring_purchases">Checking Google Play…</string>
+    <string name="toast_restore_success">LensDrop Pro restored successfully ✓</string>
+    <string name="toast_restore_empty">No active Pro purchase found on this Google Play account.</string>
 </resources>

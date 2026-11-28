@@ -175,4 +175,9 @@
     <string name="pro_badge_upgrade_desc">Buka batch export unlimited, file RAW, sortir EXIF &amp; multi-kamera Wi-Fi.</string>
     <string name="btn_view_pro_plans">Lihat Paket Pro</string>
     <string name="pro_plan_lifetime_btn">Lifetime Pro (Sekali Bayar) — %1$s</string>
+
+    <string name="btn_restore_purchases">Pulihkan Pembelian</string>
+    <string name="btn_restoring_purchases">Memeriksa Google Play…</string>
+    <string name="toast_restore_success">LensDrop Pro berhasil dipulihkan ✓</string>
+    <string name="toast_restore_empty">Tidak ditemukan pembelian Pro aktif pada akun Google Play ini.</string>
 </resources>

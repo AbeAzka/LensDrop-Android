@@ -1305,42 +1305,98 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showCreateDriveFolderDialog() {
-        val inputName = EditText(this).apply {
+        val density = resources.displayMetrics.density
+        val horizontalPadding = (24 * density).toInt()
+        val topPadding = (12 * density).toInt()
+        val cornerRadius = 12f * density
+
+        val textInputLayout = com.google.android.material.textfield.TextInputLayout(
+            this,
+            null,
+            com.google.android.material.R.attr.textInputOutlinedStyle
+        ).apply {
             hint = getString(R.string.dialog_create_drive_hint)
+            endIconMode = com.google.android.material.textfield.TextInputLayout.END_ICON_CLEAR_TEXT
+            setStartIconDrawable(android.R.drawable.ic_menu_add)
+            setBoxCornerRadii(cornerRadius, cornerRadius, cornerRadius, cornerRadius)
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
+            )
         }
 
-        MaterialAlertDialogBuilder(this)
+        val inputName = com.google.android.material.textfield.TextInputEditText(textInputLayout.context).apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                    android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            maxLines = 1
+            isSingleLine = true
+        }
+        textInputLayout.addView(inputName)
+
+        // Container pembungkus agar margin sejajar presisi dengan title & tombol MaterialAlertDialog
+        val container = android.widget.FrameLayout(this).apply {
+            setPadding(horizontalPadding, topPadding, horizontalPadding, 0)
+            addView(textInputLayout)
+        }
+
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.dialog_create_drive_title))
-            .setView(inputName)
-            .setPositiveButton(getString(R.string.btn_create_and_select)) { _, _ ->
-                val name = inputName.text.toString().trim()
-                if (name.isNotEmpty()) {
-                    lifecycleScope.launch {
-                        try {
-                            binding.txtStatus?.text =
-                                getString(R.string.status_creating_drive_folder, name)
-                            val created = driveService.createFolder(name, "root")
-                            driveService.saveSelectedDriveFolder(created)
-                            binding.btnSelectDriveFolder?.text =
-                                getString(R.string.chip_drive_folder, created.name)
-                            updateSelectedCountStatus()
-                            Toast.makeText(
-                                this@MainActivity,
-                                getString(R.string.toast_drive_folder_created, created.name),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        } catch (e: Exception) {
-                            Toast.makeText(
-                                this@MainActivity,
-                                getString(R.string.toast_drive_folder_create_failed, e.message ?: ""),
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
+            .setView(container)
+            .setPositiveButton(getString(R.string.btn_create_and_select), null)
+            .setNegativeButton(getString(R.string.btn_cancel), null)
+            .create()
+
+        dialog.setOnShowListener {
+            // Hapus error otomatis saat user mulai mengetik
+            inputName.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    if (textInputLayout.error != null) textInputLayout.error = null
+                }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+
+            // Tangani klik tombol positif agar dialog tidak langsung tertutup jika nama kosong
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = inputName.text?.toString()?.trim().orEmpty()
+                if (name.isEmpty()) {
+                    textInputLayout.error = getString(R.string.dialog_create_drive_hint)
+                    return@setOnClickListener
+                }
+
+                dialog.dismiss()
+                lifecycleScope.launch {
+                    try {
+                        binding.txtStatus?.text =
+                            getString(R.string.status_creating_drive_folder, name)
+                        val created = driveService.createFolder(name, "root")
+                        driveService.saveSelectedDriveFolder(created)
+                        binding.btnSelectDriveFolder?.text =
+                            getString(R.string.chip_drive_folder, created.name)
+                        updateSelectedCountStatus()
+                        Toast.makeText(
+                            this@MainActivity,
+                            getString(R.string.toast_drive_folder_created, created.name),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } catch (e: Exception) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            getString(R.string.toast_drive_folder_create_failed, e.message ?: ""),
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
                 }
             }
-            .setNegativeButton(getString(R.string.btn_cancel), null)
-            .show()
+
+            // Fokus otomatis ke input & buka keyboard
+            inputName.requestFocus()
+            dialog.window?.setSoftInputMode(
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+            )
+        }
+
+        dialog.show()
     }
 
     private fun showOpenSortedResultDialog() {

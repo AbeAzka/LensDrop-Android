@@ -7,11 +7,13 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.indodevstudio.lensdrop.R
 import com.indodevstudio.lensdrop.billing.BillingManager
 import com.indodevstudio.lensdrop.databinding.SheetSettingsBinding
 import com.indodevstudio.lensdrop.utils.ThemeManager
+import kotlinx.coroutines.launch
 import java.io.File
 
 class SettingsBottomSheet(
@@ -22,6 +24,8 @@ class SettingsBottomSheet(
 
     private var _binding: SheetSettingsBinding? = null
     private val binding get() = _binding!!
+
+    private var proBannerCardView: View? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -35,21 +39,11 @@ class SettingsBottomSheet(
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Sisipkan kartu Pro tepat di bawah drag handle (atau di paling atas jika tanpa drag handle)
-        val rootGroup = binding.root as? ViewGroup
-        val targetLinear = if (rootGroup is android.widget.LinearLayout) {
-            rootGroup
-        } else {
-            rootGroup?.getChildAt(0) as? ViewGroup ?: rootGroup
-        }
-
-        targetLinear?.let { container ->
-            val firstChild = container.getChildAt(0)
-            val hasDragHandle = firstChild is com.google.android.material.bottomsheet.BottomSheetDragHandleView ||
-                    (firstChild != null && firstChild !is ViewGroup && firstChild.layoutParams?.height in 1..(40 * resources.displayMetrics.density).toInt())
-
-            val insertIndex = if (hasDragHandle) 1 else 0
-            container.addView(createProBannerCard(), insertIndex)
+        // Sisipkan dan pantau kartu Pro secara reaktif
+        viewLifecycleOwner.lifecycleScope.launch {
+            billingManager.isPro.collect {
+                renderProBannerCard()
+            }
         }
 
         // Tandai tombol tema yang sedang aktif
@@ -115,6 +109,26 @@ class SettingsBottomSheet(
         }
     }
 
+    private fun renderProBannerCard() {
+        val rootGroup = _binding?.root as? ViewGroup ?: return
+        val targetLinear = if (rootGroup is android.widget.LinearLayout) {
+            rootGroup
+        } else {
+            rootGroup.getChildAt(0) as? ViewGroup ?: rootGroup
+        }
+
+        proBannerCardView?.let { targetLinear.removeView(it) }
+
+        val firstChild = targetLinear.getChildAt(0)
+        val hasDragHandle = firstChild is com.google.android.material.bottomsheet.BottomSheetDragHandleView ||
+                (firstChild != null && firstChild !is ViewGroup && firstChild.layoutParams?.height in 1..(40 * resources.displayMetrics.density).toInt())
+
+        val insertIndex = if (hasDragHandle) 1 else 0
+        val newCard = createProBannerCard()
+        proBannerCardView = newCard
+        targetLinear.addView(newCard, insertIndex)
+    }
+
     private fun createProBannerCard(): View {
         val ctx = requireContext()
         val d = resources.displayMetrics.density
@@ -142,9 +156,9 @@ class SettingsBottomSheet(
 
         val txtTitle = android.widget.TextView(ctx).apply {
             text = if (isPro) {
-                getString(R.string.pro_badge_active_title) // "LensDrop Pro Active ✓"
+                getString(R.string.pro_badge_active_title)
             } else {
-                getString(R.string.pro_badge_upgrade_title) // "Upgrade to LensDrop Pro"
+                getString(R.string.pro_badge_upgrade_title)
             }
             textSize = 16f
             setTypeface(null, android.graphics.Typeface.BOLD)
@@ -153,9 +167,9 @@ class SettingsBottomSheet(
 
         val txtDesc = android.widget.TextView(ctx).apply {
             text = if (isPro) {
-                getString(R.string.pro_badge_active_desc) // "All Pro features & unlimited transfers unlocked"
+                getString(R.string.pro_badge_active_desc)
             } else {
-                getString(R.string.pro_badge_upgrade_desc) // "Unlock unlimited batch export, RAW support, EXIF sorting & more"
+                getString(R.string.pro_badge_upgrade_desc)
             }
             textSize = 12.5f
             setTextColor(android.graphics.Color.parseColor("#CBD5E1"))
@@ -167,7 +181,7 @@ class SettingsBottomSheet(
 
         if (!isPro) {
             val btnUpgrade = com.google.android.material.button.MaterialButton(ctx).apply {
-                text = getString(R.string.btn_view_pro_plans) // "View Pro Plans"
+                text = getString(R.string.btn_view_pro_plans)
                 setBackgroundColor(android.graphics.Color.parseColor("#3B82F6"))
                 setTextColor(android.graphics.Color.WHITE)
                 cornerRadius = (10 * d).toInt()
@@ -182,6 +196,45 @@ class SettingsBottomSheet(
                 }
             }
             container.addView(btnUpgrade)
+
+            val btnRestore = com.google.android.material.button.MaterialButton(
+                ctx,
+                null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                text = getString(R.string.btn_restore_purchases)
+                setTextColor(android.graphics.Color.parseColor("#93C5FD"))
+                strokeColor = android.content.res.ColorStateList.valueOf(
+                    android.graphics.Color.parseColor("#334155")
+                )
+                strokeWidth = (1f * d).toInt()
+                cornerRadius = (10 * d).toInt()
+                textSize = 12.5f
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = (6 * d).toInt()
+                }
+                setOnClickListener {
+                    isEnabled = false
+                    text = getString(R.string.btn_restoring_purchases)
+                    billingManager.restorePurchases { restored ->
+                        if (!isAdded) return@restorePurchases
+                        isEnabled = true
+                        text = getString(R.string.btn_restore_purchases)
+                        Toast.makeText(
+                            requireContext(),
+                            getString(
+                                if (restored) R.string.toast_restore_success
+                                else R.string.toast_restore_empty
+                            ),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+            container.addView(btnRestore)
         }
 
         card.addView(container)
@@ -190,6 +243,7 @@ class SettingsBottomSheet(
 
     override fun onDestroyView() {
         super.onDestroyView()
+        proBannerCardView = null
         _binding = null
     }
 }
