@@ -359,39 +359,88 @@ class MainActivity : AppCompatActivity() {
      */
     private fun showProWorkflowOptionsDialog() {
         val d = resources.displayMetrics.density
+        val horizontalPadding = (24 * d).toInt()
+        val topPadding = (12 * d).toInt()
+        val cornerRadius = 12f * d
+
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding((20 * d).toInt(), (12 * d).toInt(), (20 * d).toInt(), (4 * d).toInt())
+            setPadding(horizontalPadding, topPadding, horizontalPadding, (4 * d).toInt())
         }
 
-        val edtEvent = EditText(this).apply {
-            hint = "Custom Event Folder (e.g. Wedding_John)"
-            setText(getSavedCustomEventTemplate())
+        // Helper untuk membuat Material 3 Outlined TextInputLayout + TextInputEditText
+        fun createMaterialInput(
+            hintText: String,
+            initialText: String,
+            helper: String? = null,
+            marginTopDp: Int = 0
+        ): Pair<com.google.android.material.textfield.TextInputLayout, com.google.android.material.textfield.TextInputEditText> {
+            val til = com.google.android.material.textfield.TextInputLayout(
+                this,
+                null,
+                com.google.android.material.R.attr.textInputOutlinedStyle
+            ).apply {
+                hint = hintText
+                helperText = helper
+                endIconMode = com.google.android.material.textfield.TextInputLayout.END_ICON_CLEAR_TEXT
+                setBoxCornerRadii(cornerRadius, cornerRadius, cornerRadius, cornerRadius)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = (marginTopDp * d).toInt()
+                }
+            }
+
+            val edt = com.google.android.material.textfield.TextInputEditText(til.context).apply {
+                setText(initialText)
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                        android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+                maxLines = 1
+                isSingleLine = true
+            }
+            til.addView(edt)
+            return til to edt
         }
 
-        val edtWatermark = EditText(this).apply {
-            hint = "Studio Watermark Text (e.g. Shot by Indodev Studio)"
-            setText(getSavedStudioWatermark())
+        val (tilEvent, edtEvent) = createMaterialInput(
+            hintText = "Custom Event Folder",
+            initialText = getSavedCustomEventTemplate(),
+            helper = "e.g. Wedding_John, Bromo_Trip",
+            marginTopDp = 0
+        )
+
+        val (tilWatermark, edtWatermark) = createMaterialInput(
+            hintText = "Studio Watermark Text",
+            initialText = getSavedStudioWatermark(),
+            helper = "e.g. Shot by Indodev Studio",
+            marginTopDp = 12
+        )
+
+        val chkTimestamp = com.google.android.material.checkbox.MaterialCheckBox(this).apply {
+            text = "Auto-rename file with EXIF timestamp"
+            isChecked = isAutoRenameTimestampEnabled()
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = (8 * d).toInt() }
+            ).apply {
+                topMargin = (10 * d).toInt()
+            }
         }
 
-        val chkTimestamp = CheckBox(this).apply {
-            text = "Auto-rename file with EXIF timestamp"
-            isChecked = isAutoRenameTimestampEnabled()
-            setPadding(0, (12 * d).toInt(), 0, 0)
-        }
-
-        val chkAutoSyncDrive = CheckBox(this).apply {
+        val chkAutoSyncDrive = com.google.android.material.checkbox.MaterialCheckBox(this).apply {
             text = "Auto-sync new camera shots to Google Drive"
             isChecked = isAutoDriveSyncEnabled()
-            setPadding(0, (8 * d).toInt(), 0, 0)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = (2 * d).toInt()
+            }
         }
 
-        container.addView(edtEvent)
-        container.addView(edtWatermark)
+        container.addView(tilEvent)
+        container.addView(tilWatermark)
         container.addView(chkTimestamp)
         container.addView(chkAutoSyncDrive)
 
@@ -400,8 +449,8 @@ class MainActivity : AppCompatActivity() {
             .setView(container)
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 getSharedPreferences(PREFS_PRO_OPTIONS, Context.MODE_PRIVATE).edit()
-                    .putString("custom_event_template", edtEvent.text.toString().trim())
-                    .putString("studio_watermark_text", edtWatermark.text.toString().trim())
+                    .putString("custom_event_template", edtEvent.text?.toString()?.trim().orEmpty())
+                    .putString("studio_watermark_text", edtWatermark.text?.toString()?.trim().orEmpty())
                     .putBoolean("auto_rename_timestamp", chkTimestamp.isChecked)
                     .putBoolean("auto_drive_sync", chkAutoSyncDrive.isChecked)
                     .apply()
