@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 import kotlin.coroutines.resume
 
 class BillingManager(
@@ -22,7 +23,11 @@ class BillingManager(
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("lensdrop_billing_prefs", Context.MODE_PRIVATE)
 
-    private val _isPro = MutableStateFlow(readInitialProState())
+    @Volatile
+    private var currentAccountId: String? = null
+
+    // Default wajib FALSE sebelum akun terikat (user belum login = bukan Pro)
+    private val _isPro = MutableStateFlow(false)
     val isPro: StateFlow<Boolean> = _isPro.asStateFlow()
 
     private val _isPurchasePending = MutableStateFlow(false)
@@ -48,15 +53,43 @@ class BillingManager(
         .enableAutoServiceReconnection()
         .build()
 
-    private fun readInitialProState(): Boolean {
-        val devOverride = BuildConfig.DEBUG && prefs.getBoolean("dev_override_pro", false)
-        return devOverride || prefs.getBoolean("cached_is_pro", false)
+    /**
+     * Sinkronkan BillingManager dengan akun yang sedang login di aplikasi.
+     * - Jika accountId == null (belum login / baru logout), status Pro dipaksa menjadi FALSE.
+     * - Jika berganti ke akun lain, cache Pro dibaca khusus untuk akun tersebut lalu diverifikasi ulang ke Play Store.
+     */
+    fun setBoundAccount(accountId: String?) {
+        val normalizedId = accountId?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        currentAccountId = normalizedId
+
+        if (normalizedId == null) {
+            _isPurchasePending.value = false
+            _isPro.value = false
+            return
+        }
+
+        // Muat status awal khusus untuk akun ini (false jika akun baru)
+        _isPro.value = readAccountProState(normalizedId)
+
+        if (billingClient.isReady) {
+            scope.launch(Dispatchers.IO) {
+                refreshActivePurchases()
+            }
+        } else {
+            startConnection()
+        }
     }
 
-    /**
-     * Panggil di MainActivity.onCreate() dan MainActivity.onResume()
-     * agar otomatis memulihkan status Pro saat aplikasi di-install ulang.
-     */
+    private fun readAccountProState(accountId: String): Boolean {
+        val devOverride = BuildConfig.DEBUG && prefs.getBoolean("dev_override_pro_$accountId", false)
+        return devOverride || prefs.getBoolean("cached_is_pro_$accountId", false)
+    }
+
+    private fun hashAccountId(accountId: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(accountId.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }.take(48)
+    }
+
     fun startConnection(onConnected: (() -> Unit)? = null) {
         if (billingClient.isReady) {
             queryProductsAndPurchases()
@@ -90,10 +123,14 @@ class BillingManager(
         }
     }
 
-    /**
-     * Panggil saat user menekan tombol "Pulihkan Pembelian / Restore Purchases".
-     */
     fun restorePurchases(onComplete: (Boolean) -> Unit) {
+        val accountId = currentAccountId
+        if (accountId.isNullOrEmpty()) {
+            _isPro.value = false
+            onComplete(false)
+            return
+        }
+
         if (!billingClient.isReady) {
             startConnection {
                 scope.launch(Dispatchers.IO) {
@@ -157,36 +194,71 @@ class BillingManager(
     }
 
     suspend fun refreshActivePurchases(): Boolean {
-        if (!billingClient.isReady) return _isPro.value
+        val accountId = currentAccountId
+        // Jika user belum login, jangan pernah aktifkan Pro
+        if (accountId.isNullOrEmpty()) {
+            _isPurchasePending.value = false
+            _isPro.value = false
+            return false
+        }
+
+        if (!billingClient.isReady) return readAccountProState(accountId)
 
         val (subsOk, subsList) = queryPurchasesByType(BillingClient.ProductType.SUBS)
         val (inappOk, inappList) = queryPurchasesByType(BillingClient.ProductType.INAPP)
 
-        // Jika kedua query gagal (misalnya perangkat offline), pertahankan status cache lokal
         if (!subsOk && !inappOk) {
-            return _isPro.value
+            return readAccountProState(accountId)
+        }
+
+        val expectedHash = hashAccountId(accountId)
+
+        // Cek apakah pembelian memiliki obfuscatedAccountId yang cocok dengan akun yang sedang login
+        fun isOwnedByCurrentAccount(purchase: Purchase): Boolean {
+            val purchaseAccountHash = purchase.accountIdentifiers?.obfuscatedAccountId
+            return if (!purchaseAccountHash.isNullOrEmpty()) {
+                purchaseAccountHash == expectedHash
+            } else {
+                // Fallback untuk transaksi lama sebelum obfuscatedAccountId diterapkan:
+                // Hanya izinkan jika belum diklaim akun lain di perangkat ini
+                val ownerKey = "owner_${purchase.purchaseToken}"
+                val existingOwner = prefs.getString(ownerKey, null)
+                if (existingOwner == null) {
+                    prefs.edit().putString(ownerKey, accountId).apply()
+                    true
+                } else {
+                    existingOwner == accountId
+                }
+            }
         }
 
         val validSubs = subsList.any {
             it.purchaseState == Purchase.PurchaseState.PURCHASED &&
-                    it.products.contains(ProFeatureConfig.SUBSCRIPTION_ID_PRO)
+                    it.products.contains(ProFeatureConfig.SUBSCRIPTION_ID_PRO) &&
+                    isOwnedByCurrentAccount(it)
         }
         val validLifetime = inappList.any {
             it.purchaseState == Purchase.PurchaseState.PURCHASED &&
-                    it.products.contains(ProFeatureConfig.INAPP_ID_LIFETIME)
+                    it.products.contains(ProFeatureConfig.INAPP_ID_LIFETIME) &&
+                    isOwnedByCurrentAccount(it)
         }
 
         val hasPending = (subsList + inappList).any {
-            it.purchaseState == Purchase.PurchaseState.PENDING
+            it.purchaseState == Purchase.PurchaseState.PENDING &&
+                    isOwnedByCurrentAccount(it)
         }
         _isPurchasePending.value = hasPending
 
-        val devOverride = BuildConfig.DEBUG && prefs.getBoolean("dev_override_pro", false)
+        val devOverride = BuildConfig.DEBUG && prefs.getBoolean("dev_override_pro_$accountId", false)
         val active = validSubs || validLifetime || devOverride
-        updateProStatus(active)
+        updateProStatus(accountId, active)
 
         (subsList + inappList)
-            .filter { it.purchaseState == Purchase.PurchaseState.PURCHASED && !it.isAcknowledged }
+            .filter {
+                it.purchaseState == Purchase.PurchaseState.PURCHASED &&
+                        !it.isAcknowledged &&
+                        isOwnedByCurrentAccount(it)
+            }
             .forEach { purchase ->
                 acknowledgePurchase(purchase)
             }
@@ -209,7 +281,9 @@ class BillingManager(
         }
 
     fun launchSubscriptionFlow(activity: Activity, offerToken: String): Boolean {
+        val accountId = currentAccountId ?: return false
         val details = _proProductDetails.value ?: return false
+
         val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
             .setProductDetails(details)
             .setOfferToken(offerToken)
@@ -217,6 +291,7 @@ class BillingManager(
 
         val flowParams = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(productParams))
+            .setObfuscatedAccountId(hashAccountId(accountId))
             .build()
 
         return billingClient.launchBillingFlow(activity, flowParams).responseCode ==
@@ -224,7 +299,9 @@ class BillingManager(
     }
 
     fun launchLifetimeFlow(activity: Activity): Boolean {
+        val accountId = currentAccountId ?: return false
         val details = _lifetimeProductDetails.value ?: return false
+
         val offerToken = details.oneTimePurchaseOfferDetailsList
             ?.firstOrNull { it.purchaseOptionId == ProFeatureConfig.PURCHASE_OPTION_LIFETIME }
             ?.offerToken
@@ -239,6 +316,7 @@ class BillingManager(
 
         val flowParams = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(productParamsBuilder.build()))
+            .setObfuscatedAccountId(hashAccountId(accountId))
             .build()
 
         return billingClient.launchBillingFlow(activity, flowParams).responseCode ==
@@ -246,15 +324,22 @@ class BillingManager(
     }
 
     override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
+        val accountId = currentAccountId
+        if (accountId.isNullOrEmpty()) {
+            _isPro.value = false
+            return
+        }
+
         if (result.responseCode == BillingClient.BillingResponseCode.OK && purchases != null) {
             for (purchase in purchases) {
                 when (purchase.purchaseState) {
                     Purchase.PurchaseState.PURCHASED -> {
                         _isPurchasePending.value = false
+                        prefs.edit().putString("owner_${purchase.purchaseToken}", accountId).apply()
                         if (!purchase.isAcknowledged) {
                             acknowledgePurchase(purchase)
                         }
-                        updateProStatus(true)
+                        updateProStatus(accountId, true)
                     }
                     Purchase.PurchaseState.PENDING -> {
                         _isPurchasePending.value = true
@@ -262,7 +347,6 @@ class BillingManager(
                 }
             }
         } else if (result.responseCode == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
-            // Jika Play Store mendeteksi item sudah dimiliki user, langsung sinkronkan ulang
             scope.launch(Dispatchers.IO) {
                 refreshActivePurchases()
             }
@@ -276,19 +360,23 @@ class BillingManager(
         billingClient.acknowledgePurchase(params) { _ -> }
     }
 
-    private fun updateProStatus(isProActive: Boolean) {
-        _isPro.value = isProActive
-        prefs.edit().putBoolean("cached_is_pro", isProActive).apply()
+    private fun updateProStatus(accountId: String, isProActive: Boolean) {
+        prefs.edit().putBoolean("cached_is_pro_$accountId", isProActive).apply()
+        if (currentAccountId == accountId) {
+            _isPro.value = isProActive
+        }
     }
 
     fun grantDeveloperProAccess() {
+        val accountId = currentAccountId ?: return
         if (!BuildConfig.DEBUG) return
-        prefs.edit().putBoolean("dev_override_pro", true).apply()
-        updateProStatus(true)
+        prefs.edit().putBoolean("dev_override_pro_$accountId", true).apply()
+        updateProStatus(accountId, true)
     }
 
     fun clearDeveloperProAccess() {
-        prefs.edit().remove("dev_override_pro").apply()
+        val accountId = currentAccountId ?: return
+        prefs.edit().remove("dev_override_pro_$accountId").apply()
         scope.launch(Dispatchers.IO) {
             refreshActivePurchases()
         }

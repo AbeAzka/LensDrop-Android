@@ -97,7 +97,7 @@ class TransferForegroundService : Service() {
 
     private fun buildNotification(title: String, current: Int, max: Int) =
         NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.circle)
+            .setSmallIcon(R.drawable.ic_notif)
             .setContentTitle("LensDrop Studio")
             .setContentText(title)
             .setOnlyAlertOnce(true)

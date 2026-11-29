@@ -191,8 +191,7 @@ class SettingsBottomSheet(
                 )
                 setOnClickListener {
                     dismiss()
-                    ProUpgradeBottomSheet(billingManager)
-                        .show(parentFragmentManager, "ProUpgradeBottomSheet")
+                    (activity as? com.indodevstudio.lensdrop.MainActivity)?.showPaywall()
                 }
             }
             container.addView(btnUpgrade)

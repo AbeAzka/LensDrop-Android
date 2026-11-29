@@ -206,4 +206,6 @@
     <string name="result_opt_show_qr">Tampilkan QR Code Google Drive</string>
     <string name="dialog_drive_qr_title">Scan untuk Unduh Foto</string>
     <string name="dialog_drive_qr_hint">Minta klien memindai QR code ini untuk melihat &amp; mengunduh galeri.</string>
+    <string name="toast_login_before_pro">Silakan login akun Google terlebih dahulu sebelum berlangganan Pro</string>
+    <string name="btn_login_to_subscribe">Login untuk Berlangganan</string>
 </resources>

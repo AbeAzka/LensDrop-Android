@@ -115,6 +115,8 @@ class MainActivity : AppCompatActivity() {
         val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
         try {
             val account = task.getResult(ApiException::class.java)
+            // Ikat BillingManager ke akun baru agar status Pro menyesuaikan akun ini
+            billingManager.setBoundAccount(account.email ?: account.id)
             updateGoogleAuthUi(account)
             Toast.makeText(
                 this,
@@ -149,6 +151,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ -> }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ensureDefaultEnglishLocale()
@@ -198,12 +204,18 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
 
+        ensureNotificationPermission()
         setupAppVersionBadge()
         observeProStatus()
         setupListeners()
+
+        // Sinkronkan akun awal ke BillingManager sebelum koneksi Play Billing dimulai
+        val initialAccount = driveService.getSignedInAccount()
+        billingManager.setBoundAccount(initialAccount?.email ?: initialAccount?.id)
         billingManager.startConnection()
+
         refreshSourceSpinner()
-        updateGoogleAuthUi(driveService.getSignedInAccount())
+        updateGoogleAuthUi(initialAccount)
         scanUsbCameras()
     }
 
@@ -234,9 +246,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showPaywall(reason: String? = null) {
-        ProUpgradeBottomSheet(billingManager, reason)
-            .show(supportFragmentManager, "ProUpgradeBottomSheet")
+    fun showPaywall(reason: String? = null) {
+        val isLoggedIn = driveService.getSignedInAccount() != null
+        ProUpgradeBottomSheet(
+            billingManager = billingManager,
+            triggerFeatureReason = reason,
+            isUserLoggedIn = isLoggedIn,
+            onRequireLogin = {
+                googleSignInLauncher.launch(driveService.getSignInIntent())
+            }
+        ).show(supportFragmentManager, "ProUpgradeBottomSheet")
     }
 
     private fun setupListeners() {
@@ -343,6 +362,8 @@ class MainActivity : AppCompatActivity() {
                     .setNegativeButton(getString(R.string.btn_logout)) { _, _ ->
                         lifecycleScope.launch {
                             driveService.signOut()
+                            // Reset status Pro ke false segera saat logout
+                            billingManager.setBoundAccount(null)
                             updateGoogleAuthUi(null)
                         }
                     }
@@ -983,6 +1004,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startBatchExport() {
+        ensureNotificationPermission()
+
         val selected = allMediaItems.filter { it.isSelected }
         if (selected.isEmpty()) {
             Toast.makeText(this, getString(R.string.toast_no_file_selected), Toast.LENGTH_SHORT).show()
@@ -1682,6 +1705,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        val currentAccount = driveService.getSignedInAccount()
+        billingManager.setBoundAccount(currentAccount?.email ?: currentAccount?.id)
         billingManager.startConnection()
     }
 
@@ -1735,6 +1760,19 @@ class MainActivity : AppCompatActivity() {
         val currentLocales = AppCompatDelegate.getApplicationLocales()
         if (currentLocales.isEmpty) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en"))
+        }
+    }
+
+    private fun ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (!granted) {
+                notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
     }
 }

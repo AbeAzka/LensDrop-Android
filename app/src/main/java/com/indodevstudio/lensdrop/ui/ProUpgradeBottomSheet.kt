@@ -24,7 +24,9 @@ import com.indodevstudio.lensdrop.billing.ProFeatureConfig
 
 class ProUpgradeBottomSheet(
     private val billingManager: BillingManager,
-    private val triggerFeatureReason: String? = null
+    private val triggerFeatureReason: String? = null,
+    private val isUserLoggedIn: Boolean = true,
+    private val onRequireLogin: (() -> Unit)? = null
 ) : BottomSheetDialogFragment() {
 
     override fun onStart() {
@@ -193,6 +195,18 @@ class ProUpgradeBottomSheet(
                 bottomMargin = (8 * d).toInt()
             }
             setOnClickListener {
+
+                if (!isUserLoggedIn) {
+                    Toast.makeText(
+                        ctx,
+                        getString(R.string.toast_login_before_pro),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    dismiss()
+                    onRequireLogin?.invoke()
+                    return@setOnClickListener
+                }
+
                 val token = yearlyOffer?.offerToken
                 if (token != null) {
                     billingManager.launchSubscriptionFlow(requireActivity(), token)
@@ -215,6 +229,16 @@ class ProUpgradeBottomSheet(
                 (48 * d).toInt()
             ).apply { bottomMargin = (8 * d).toInt() }
             setOnClickListener {
+                if (!isUserLoggedIn) {
+                    Toast.makeText(
+                        ctx,
+                        getString(R.string.toast_login_before_pro),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    dismiss()
+                    onRequireLogin?.invoke()
+                    return@setOnClickListener
+                }
                 val token = semiOffer?.offerToken
                 if (token != null) {
                     billingManager.launchSubscriptionFlow(requireActivity(), token)
@@ -237,6 +261,16 @@ class ProUpgradeBottomSheet(
                 (48 * d).toInt()
             ).apply { bottomMargin = (8 * d).toInt() }
             setOnClickListener {
+                if (!isUserLoggedIn) {
+                    Toast.makeText(
+                        ctx,
+                        getString(R.string.toast_login_before_pro),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    dismiss()
+                    onRequireLogin?.invoke()
+                    return@setOnClickListener
+                }
                 val token = monthlyOffer?.offerToken
                 if (token != null) {
                     billingManager.launchSubscriptionFlow(requireActivity(), token)
@@ -259,6 +293,16 @@ class ProUpgradeBottomSheet(
                 (48 * d).toInt()
             )
             setOnClickListener {
+                if (!isUserLoggedIn) {
+                    Toast.makeText(
+                        ctx,
+                        getString(R.string.toast_login_before_pro),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    dismiss()
+                    onRequireLogin?.invoke()
+                    return@setOnClickListener
+                }
                 if (billingManager.launchLifetimeFlow(requireActivity())) {
                     dismiss()
                 } else {

@@ -206,4 +206,6 @@
     <string name="result_opt_show_qr">Show Google Drive QR Code</string>
     <string name="dialog_drive_qr_title">Scan to Download Photos</string>
     <string name="dialog_drive_qr_hint">Ask your client to scan this QR code to view &amp; download the gallery.</string>
+    <string name="toast_login_before_pro">Please sign in with your Google account before subscribing to Pro</string>
+    <string name="btn_login_to_subscribe">Sign in to Subscribe</string>
 </resources>
