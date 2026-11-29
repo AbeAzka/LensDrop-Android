@@ -16,6 +16,22 @@ data class PhotoEditSettings(
                 flipHorizontal ||
                 abs(brightness) > 0.001f ||
                 abs(contrast - 1.0f) > 0.001f ||
-                abs(saturation - 1.0f) > 0.001f
+                abs(saturation - 1.0f) > 0.001f ||
+                jpegQuality != 95
+}
+
+fun PhotoEditSettings.copyToTarget(
+    targetExisting: PhotoEditSettings?,
+    includeOrientation: Boolean = false
+): PhotoEditSettings {
+    return PhotoEditSettings(
+        presetName = this.presetName,
+        brightness = this.brightness,
+        contrast = this.contrast,
+        saturation = this.saturation,
+        jpegQuality = this.jpegQuality,
+        rotationDegrees = if (includeOrientation) this.rotationDegrees else (targetExisting?.rotationDegrees ?: 0),
+        flipHorizontal = if (includeOrientation) this.flipHorizontal else (targetExisting?.flipHorizontal ?: false)
+    )
 }
 

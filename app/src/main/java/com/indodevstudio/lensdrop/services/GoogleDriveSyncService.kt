@@ -199,4 +199,47 @@ class GoogleDriveSyncService(private val context: Context) {
             JSONObject(body).getString("id")
         }
     }
+
+    /**
+     * Mengubah izin folder hasil upload di Google Drive agar dapat diakses siapa saja yang memiliki tautan
+     * (Anyone with the link -> Viewer), lalu mengembalikan URL siap bagikan.
+     */
+    suspend fun makeFolderShareableAndGetLink(folderId: String): String = withContext(Dispatchers.IO) {
+        val token = getAccessToken() // Gunakan helper token yang sudah ada di GoogleDriveSyncService
+
+        // 1. Tambahkan permission public reader ("anyone" -> "reader")
+        val permBodyJson = """{"role":"reader","type":"anyone"}"""
+        val permRequest = okhttp3.Request.Builder()
+            .url("https://www.googleapis.com/drive/v3/files/$folderId/permissions")
+            .addHeader("Authorization", "Bearer $token")
+            .post(
+                permBodyJson.toRequestBody("application/json; charset=utf-8".toMediaType())
+            )
+            .build()
+
+        client.newCall(permRequest).execute().use { resp ->
+            if (!resp.isSuccessful) {
+                val err = resp.body?.string().orEmpty()
+                throw IllegalStateException("Failed to set Drive folder permission (${resp.code}): $err")
+            }
+        }
+
+        // 2. Ambil webViewLink resmi dari metadata folder
+        val metaRequest = okhttp3.Request.Builder()
+            .url("https://www.googleapis.com/drive/v3/files/$folderId?fields=webViewLink")
+            .addHeader("Authorization", "Bearer $token")
+            .get()
+            .build()
+
+        client.newCall(metaRequest).execute().use { resp ->
+            val raw = resp.body?.string().orEmpty()
+            if (resp.isSuccessful) {
+                val link = org.json.JSONObject(raw).optString("webViewLink")
+                if (link.isNotBlank()) return@withContext link
+            }
+        }
+
+        // Fallback URL standar Google Drive folder
+        "https://drive.google.com/drive/folders/$folderId?usp=sharing"
+    }
 }

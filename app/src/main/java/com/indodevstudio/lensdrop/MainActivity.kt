@@ -24,7 +24,6 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -58,6 +57,8 @@ import com.indodevstudio.lensdrop.billing.BillingManager
 import com.indodevstudio.lensdrop.billing.ProFeatureConfig
 import com.indodevstudio.lensdrop.databinding.ActivityMainBinding
 import com.indodevstudio.lensdrop.models.CameraMediaItem
+import com.indodevstudio.lensdrop.models.PhotoEditSettings
+import com.indodevstudio.lensdrop.models.copyToTarget
 import com.indodevstudio.lensdrop.services.*
 import com.indodevstudio.lensdrop.ui.MediaGridAdapter
 import com.indodevstudio.lensdrop.ui.PhotoEditorBottomSheet
@@ -83,7 +84,7 @@ class MainActivity : AppCompatActivity() {
     private val editorService = PhotoEditorService()
     private lateinit var driveService: GoogleDriveSyncService
     private var suppressSpinnerSelection = false
-    private var appVersionBaseText = "v0.2.0"
+    private var appVersionBaseText = "v0.3.0"
 
     // Simpan lokasi hasil sortir terakhir untuk tombol "Result" / "Hasil"
     private var lastLocalSortedRelPath: String = "Pictures/LensDrop"
@@ -253,7 +254,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnEmptyWifi.setOnClickListener { showWifiCameraDialog() }
         binding.btnStartProcess.setOnClickListener { startBatchExport() }
 
-        // 3. Gate langsung saat user mengetuk chip Sortir Model Kamera / EXIF (Fitur Pro)
+        // Gate langsung saat user mengetuk chip Sortir Model Kamera / EXIF (Fitur Pro)
         binding.chipGroupModel.setOnCheckedChangeListener { buttonView, isChecked ->
             if (isChecked && !billingManager.isPro.value) {
                 buttonView.isChecked = false
@@ -352,10 +353,10 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Dialog khusus Pro untuk mengatur:
-     * - Template Folder Event Kustom (#3)
-     * - Auto-Rename Timestamp EXIF (#3)
-     * - Watermark Studio Otomatis (#4)
-     * - Auto-Sync Google Drive saat kamera terhubung (#5)
+     * - Template Folder Event Kustom
+     * - Auto-Rename Timestamp EXIF
+     * - Watermark Studio Otomatis
+     * - Auto-Sync Google Drive saat kamera terhubung
      */
     private fun showProWorkflowOptionsDialog() {
         val d = resources.displayMetrics.density
@@ -368,7 +369,6 @@ class MainActivity : AppCompatActivity() {
             setPadding(horizontalPadding, topPadding, horizontalPadding, (4 * d).toInt())
         }
 
-        // Helper untuk membuat Material 3 Outlined TextInputLayout + TextInputEditText
         fun createMaterialInput(
             hintText: String,
             initialText: String,
@@ -539,11 +539,6 @@ class MainActivity : AppCompatActivity() {
         loadMediaFromSource(localSource)
     }
 
-    /**
-     * 6. Multi-Camera Wi-Fi Profile:
-     * - Basic: maksimal 1 kamera Wi-Fi aktif & input IP manual
-     * - Pro: simpan profil nama kamera + IP favorit & hubungkan banyak kamera sekaligus
-     */
     private fun showWifiCameraDialog() {
         val isPro = billingManager.isPro.value
         val activeWifiCount = sources.count { it.connectionType == "Wi-Fi" }
@@ -654,7 +649,7 @@ class MainActivity : AppCompatActivity() {
                 allMediaItems.addAll(scanned)
                 applyMediaFilter()
 
-                // 5. Auto-Sync Google Drive Pro: otomatis ekspor & unggah saat media kamera ditemukan
+                // Auto-Sync Google Drive Pro: otomatis ekspor & unggah saat media kamera ditemukan
                 if (billingManager.isPro.value &&
                     isAutoDriveSyncEnabled() &&
                     binding.chipSyncDrive.isChecked &&
@@ -705,7 +700,7 @@ class MainActivity : AppCompatActivity() {
         val activeSource = getActiveSource() ?: return
         val isVideo = item.mediaType.equals("Video", ignoreCase = true)
 
-        // 2. Dukungan Penuh File RAW hanya untuk Pro
+        // Dukungan Penuh File RAW hanya untuk Pro
         if (!billingManager.isPro.value && ProFeatureConfig.isRawFile(item.fileName)) {
             showPaywall(getString(R.string.pro_gate_raw_support))
             return
@@ -739,36 +734,26 @@ class MainActivity : AppCompatActivity() {
                 if (isVideo) {
                     showVideoPreviewDialog(item.fileName, Uri.fromFile(File(localPath)))
                 } else {
-                    PhotoEditorBottomSheet(item, localPath) { updatedSettings ->
-                        item.editSettings = updatedSettings
-                        mediaAdapter.notifyItemChanged(position)
+                    val selectedEditableCount = allMediaItems.count {
+                        it.isSelected &&
+                                !it.mediaType.equals("Video", ignoreCase = true) &&
+                                !ProFeatureConfig.isRawFile(it.fileName)
+                    }
 
-                        // 4. Batch Apply Edits (Pro): tawarkan salin edit ke semua foto terpilih lainnya
-                        val otherSelectedPhotos = allMediaItems.filter {
-                            it.isSelected &&
-                                    it.id != item.id &&
-                                    !it.mediaType.equals("Video", ignoreCase = true) &&
-                                    !ProFeatureConfig.isRawFile(it.fileName)
+                    PhotoEditorBottomSheet(
+                        mediaItem = item,
+                        sourceFilePath = localPath,
+                        selectedEditableCount = selectedEditableCount,
+                        isPro = billingManager.isPro.value,
+                        onSaved = { updatedSettings ->
+                            item.editSettings = updatedSettings
+                            mediaAdapter.notifyItemChanged(position)
+                            updateSelectedCountStatus()
+                        },
+                        onApplyToAllSelected = { sourceSettings, includeOrientation ->
+                            applyBatchEditToSelected(sourceSettings, includeOrientation)
                         }
-                        if (otherSelectedPhotos.isNotEmpty() && billingManager.isPro.value) {
-                            MaterialAlertDialogBuilder(this@MainActivity)
-                                .setTitle("Batch Apply Edits (Pro)")
-                                .setMessage("Apply these edits to ${otherSelectedPhotos.size} other selected photos?")
-                                .setPositiveButton("Apply All") { _, _ ->
-                                    otherSelectedPhotos.forEach { target ->
-                                        target.editSettings = updatedSettings
-                                    }
-                                    mediaAdapter.notifyDataSetChanged()
-                                    Toast.makeText(
-                                        this@MainActivity,
-                                        "Edits applied to ${otherSelectedPhotos.size} photos",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                                .setNegativeButton(getString(R.string.btn_close), null)
-                                .show()
-                        }
-                    }.show(supportFragmentManager, "PhotoEditorBottomSheet")
+                    ).show(supportFragmentManager, "PhotoEditorBottomSheet")
                 }
             } catch (e: Exception) {
                 Toast.makeText(
@@ -1026,10 +1011,15 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // 4. Batch Edit (Basic hanya 1 foto edit per sesi; Pro unlimited batch edit)
+        // 4. Batch Edit (Basic maks 10 foto; Pro unlimited)
         val editedCount = selected.count { it.hasPendingEdits && it.editSettings != null }
-        if (!isPro && editedCount > 1) {
-            showPaywall(getString(R.string.pro_feat_editor_desc))
+        if (!isPro && editedCount > ProFeatureConfig.FREE_MAX_BATCH_EDIT_FILES) {
+            showPaywall(
+                getString(
+                    R.string.pro_gate_batch_edit_limit,
+                    ProFeatureConfig.FREE_MAX_BATCH_EDIT_FILES
+                )
+            )
             return
         }
 
@@ -1048,102 +1038,162 @@ class MainActivity : AppCompatActivity() {
         binding.progressTransfer.progress = 0
         lastDriveSortedFolderId = null
 
-        lifecycleScope.launch {
-            val stagingDir = File(cacheDir, "LensDrop_Staging").apply { mkdirs() }
-            var done = 0
+        TransferForegroundService.resetCancelFlag()
+        val sessionSig = TransferSessionManager.buildSessionSignature(selected.map { it.id })
+        val completedIds = TransferSessionManager.getCompletedIdsForSession(this, sessionSig)
 
-            for (item in selected) {
-                val visibleIdx = visibleMediaItems.indexOf(item)
-                try {
-                    binding.txtStatus?.text = getString(
-                        R.string.status_batch_fetching,
-                        done + 1,
-                        selected.size,
-                        item.fileName
-                    )
-                    var workingFile = if (item.localCachedPath != null) {
-                        File(item.localCachedPath!!)
-                    } else {
-                        activeSource.downloadFile(item, stagingDir)
+        TransferForegroundService.startOrUpdate(
+            this,
+            "Preparing ${selected.size} files...",
+            0,
+            selected.size
+        )
+
+        lifecycleScope.launch {
+            var done = 0
+            try {
+                val stagingDir = File(cacheDir, "LensDrop_Staging").apply { mkdirs() }
+
+                for (item in selected) {
+                    if (TransferForegroundService.isCancelled.value) {
+                        binding.txtStatus?.text = "Transfer cancelled ($done/${selected.size})"
+                        break
                     }
 
-                    if (item.hasPendingEdits && item.editSettings != null) {
+                    val visibleIdx = visibleMediaItems.indexOf(item)
+
+                    // Lewati file yang sudah berhasil ditransfer jika sesi sebelumnya terputus
+                    if (completedIds.contains(item.id)) {
+                        item.status = getString(R.string.media_status_saved)
+                        if (visibleIdx >= 0) mediaAdapter.notifyItemChanged(visibleIdx)
+                        done++
+                        binding.progressTransfer.progress = (done * 100) / selected.size
+                        continue
+                    }
+
+                    TransferForegroundService.startOrUpdate(
+                        this@MainActivity,
+                        "(${done + 1}/${selected.size}) ${item.fileName}",
+                        done,
+                        selected.size
+                    )
+
+                    try {
                         binding.txtStatus?.text = getString(
-                            R.string.status_batch_rendering,
+                            R.string.status_batch_fetching,
                             done + 1,
                             selected.size,
                             item.fileName
                         )
-                        val editedFile = File(stagingDir, "edited_${item.fileName}")
-                        withContext(Dispatchers.IO) {
-                            editorService.applyEditsToFile(
-                                workingFile.absolutePath,
-                                editedFile,
-                                item.editSettings!!
+                        var workingFile = if (item.localCachedPath != null) {
+                            File(item.localCachedPath!!)
+                        } else {
+                            activeSource.downloadFile(item, stagingDir)
+                        }
+
+                        if (item.hasPendingEdits && item.editSettings != null) {
+                            binding.txtStatus?.text = getString(
+                                R.string.status_batch_rendering,
+                                done + 1,
+                                selected.size,
+                                item.fileName
+                            )
+                            val editedFile = File(stagingDir, "edited_${item.fileName}")
+                            withContext(Dispatchers.IO) {
+                                editorService.applyEditsToFile(
+                                    workingFile.absolutePath,
+                                    editedFile,
+                                    item.editSettings!!
+                                )
+                            }
+                            workingFile = editedFile
+                        }
+
+                        // Terapkan Studio Watermark otomatis pada foto jika fitur Pro aktif dan teks watermark diisi
+                        if (studioWatermark.isNotEmpty() &&
+                            !item.mediaType.equals("Video", ignoreCase = true) &&
+                            !ProFeatureConfig.isRawFile(item.fileName)
+                        ) {
+                            val watermarkedFile = File(stagingDir, "wm_${item.fileName}")
+                            val applied = withContext(Dispatchers.IO) {
+                                applyStudioWatermarkToImage(workingFile, watermarkedFile, studioWatermark)
+                            }
+                            if (applied) {
+                                workingFile = watermarkedFile
+                            }
+                        }
+
+                        binding.txtStatus?.text = getString(
+                            R.string.status_batch_saving,
+                            done + 1,
+                            selected.size,
+                            item.fileName
+                        )
+                        val sortResult = withContext(Dispatchers.IO) {
+                            sorterService.sortAndSaveToGallery(
+                                sourceFile = workingFile,
+                                mediaType = item.mediaType,
+                                separateType = binding.chipSeparateType.isChecked,
+                                groupDate = binding.chipGroupDate.isChecked,
+                                groupModel = isPro && binding.chipGroupModel.isChecked,
+                                customEvent = customEventName,
+                                renameTimestamp = useTimestampRename
                             )
                         }
-                        workingFile = editedFile
-                    }
+                        lastLocalSortedRelPath = sortResult.relativeLocalPath
 
-                    // 4. Terapkan Studio Watermark otomatis pada foto jika fitur Pro aktif dan teks watermark diisi
-                    if (studioWatermark.isNotEmpty() &&
-                        !item.mediaType.equals("Video", ignoreCase = true) &&
-                        !ProFeatureConfig.isRawFile(item.fileName)
-                    ) {
-                        val watermarkedFile = File(stagingDir, "wm_${item.fileName}")
-                        val applied = withContext(Dispatchers.IO) {
-                            applyStudioWatermarkToImage(workingFile, watermarkedFile, studioWatermark)
+                        if (binding.chipSyncDrive.isChecked && driveService.getSignedInAccount() != null) {
+                            binding.txtStatus?.text = getString(
+                                R.string.status_batch_uploading,
+                                done + 1,
+                                selected.size,
+                                item.fileName
+                            )
+                            val targetFolderId = driveService.ensureHierarchy(sortResult.relativeDriveHierarchy)
+                            lastDriveSortedFolderId = targetFolderId
+                            driveService.uploadFile(sortResult.savedFile, targetFolderId)
+                            item.status = getString(R.string.media_status_saved_drive)
+                        } else {
+                            item.status = getString(R.string.media_status_saved)
                         }
-                        if (applied) {
-                            workingFile = watermarkedFile
-                        }
+
+                        TransferSessionManager.markItemCompleted(this@MainActivity, sessionSig, item.id)
+                    } catch (e: Exception) {
+                        item.status = getString(R.string.media_status_failed, e.message ?: "")
                     }
 
-                    binding.txtStatus?.text = getString(
-                        R.string.status_batch_saving,
-                        done + 1,
-                        selected.size,
-                        item.fileName
-                    )
-                    val sortResult = withContext(Dispatchers.IO) {
-                        sorterService.sortAndSaveToGallery(
-                            sourceFile = workingFile,
-                            mediaType = item.mediaType,
-                            separateType = binding.chipSeparateType.isChecked,
-                            groupDate = binding.chipGroupDate.isChecked,
-                            groupModel = isPro && binding.chipGroupModel.isChecked,
-                            customEvent = customEventName,
-                            renameTimestamp = useTimestampRename
-                        )
-                    }
-                    lastLocalSortedRelPath = sortResult.relativeLocalPath
-
-                    if (binding.chipSyncDrive.isChecked && driveService.getSignedInAccount() != null) {
-                        binding.txtStatus?.text = getString(
-                            R.string.status_batch_uploading,
-                            done + 1,
-                            selected.size,
-                            item.fileName
-                        )
-                        val targetFolderId = driveService.ensureHierarchy(sortResult.relativeDriveHierarchy)
-                        lastDriveSortedFolderId = targetFolderId
-                        driveService.uploadFile(sortResult.savedFile, targetFolderId)
-                        item.status = getString(R.string.media_status_saved_drive)
-                    } else {
-                        item.status = getString(R.string.media_status_saved)
-                    }
-                } catch (e: Exception) {
-                    item.status = getString(R.string.media_status_failed, e.message ?: "")
+                    if (visibleIdx >= 0) mediaAdapter.notifyItemChanged(visibleIdx)
+                    done++
+                    binding.progressTransfer.progress = (done * 100) / selected.size
                 }
 
-                if (visibleIdx >= 0) mediaAdapter.notifyItemChanged(visibleIdx)
-                done++
-                binding.progressTransfer.progress = (done * 100) / selected.size
-            }
+                if (!TransferForegroundService.isCancelled.value && done == selected.size) {
+                    TransferSessionManager.clearSession(this@MainActivity)
+                    binding.txtStatus?.text = getString(R.string.status_batch_done, done, lastLocalSortedRelPath)
+                }
 
-            binding.txtStatus?.text = getString(R.string.status_batch_done, done, lastLocalSortedRelPath)
-            binding.btnOpenSortedFolder.visibility = View.VISIBLE
-            binding.btnStartProcess.isEnabled = true
+                if (done > 0) {
+                    binding.btnOpenSortedFolder.visibility = View.VISIBLE
+                }
+
+                val uploadedFolderId = lastDriveSortedFolderId
+                if (!TransferForegroundService.isCancelled.value && !uploadedFolderId.isNullOrBlank()) {
+                    MaterialAlertDialogBuilder(this@MainActivity)
+                        .setTitle(getString(R.string.dialog_drive_upload_done_title))
+                        .setMessage(getString(R.string.dialog_drive_upload_done_msg, done))
+                        .setPositiveButton(getString(R.string.btn_show_qr)) { _, _ ->
+                            generateAndShareDriveLink(uploadedFolderId, shareViaIntent = false, showQr = true)
+                        }
+                        .setNeutralButton(getString(R.string.btn_share_link)) { _, _ ->
+                            generateAndShareDriveLink(uploadedFolderId, shareViaIntent = true)
+                        }
+                        .setNegativeButton(getString(R.string.btn_close), null)
+                        .show()
+                }
+            } finally {
+                TransferForegroundService.stop(this@MainActivity)
+                binding.btnStartProcess.isEnabled = true
+            }
         }
     }
 
@@ -1244,8 +1294,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (account != null) {
-//            binding.btnGoogleAuth.text =
-//                account.displayName?.substringBefore(" ") ?: getString(R.string.status_connected)
             binding.btnGoogleAuth.visibility = View.GONE
             binding.txtSubtitle.text = getString(R.string.subtitle_studio)
             binding.imgGoogleAvatar.visibility = View.VISIBLE
@@ -1280,16 +1328,16 @@ class MainActivity : AppCompatActivity() {
                 @Suppress("DEPRECATION")
                 packageManager.getPackageInfo(packageName, 0)
             }
-            pkgInfo.versionName ?: "0.2.0"
+            pkgInfo.versionName ?: "0.3.0"
         } catch (_: Exception) {
-            "0.2.0"
+            "0.3.0"
         }
         appVersionBaseText = "v$versionName"
         updateProBadgeUi(billingManager.isPro.value)
     }
 
     private fun openDriveFolderPicker() {
-        // 5. Auto-Sync & Hierarki Folder Google Drive Kustom (khusus Pro)
+        // Auto-Sync & Hierarki Folder Google Drive Kustom (khusus Pro)
         if (!billingManager.isPro.value) {
             showPaywall(getString(R.string.pro_gate_drive_hierarchy))
             return
@@ -1368,9 +1416,9 @@ class MainActivity : AppCompatActivity() {
             endIconMode = com.google.android.material.textfield.TextInputLayout.END_ICON_CLEAR_TEXT
             setStartIconDrawable(android.R.drawable.ic_menu_add)
             setBoxCornerRadii(cornerRadius, cornerRadius, cornerRadius, cornerRadius)
-            layoutParams = android.widget.FrameLayout.LayoutParams(
-                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
             )
         }
 
@@ -1382,8 +1430,7 @@ class MainActivity : AppCompatActivity() {
         }
         textInputLayout.addView(inputName)
 
-        // Container pembungkus agar margin sejajar presisi dengan title & tombol MaterialAlertDialog
-        val container = android.widget.FrameLayout(this).apply {
+        val container = FrameLayout(this).apply {
             setPadding(horizontalPadding, topPadding, horizontalPadding, 0)
             addView(textInputLayout)
         }
@@ -1396,7 +1443,6 @@ class MainActivity : AppCompatActivity() {
             .create()
 
         dialog.setOnShowListener {
-            // Hapus error otomatis saat user mulai mengetik
             inputName.addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -1405,7 +1451,6 @@ class MainActivity : AppCompatActivity() {
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
 
-            // Tangani klik tombol positif agar dialog tidak langsung tertutup jika nama kosong
             dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val name = inputName.text?.toString()?.trim().orEmpty()
                 if (name.isEmpty()) {
@@ -1438,10 +1483,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // Fokus otomatis ke input & buka keyboard
             inputName.requestFocus()
             dialog.window?.setSoftInputMode(
-                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
             )
         }
 
@@ -1450,8 +1494,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun showOpenSortedResultDialog() {
         val options = mutableListOf(getString(R.string.result_opt_local, lastLocalSortedRelPath))
-        if (!lastDriveSortedFolderId.isNullOrBlank()) {
+        val driveFolderId = lastDriveSortedFolderId
+
+        if (!driveFolderId.isNullOrBlank()) {
             options.add(getString(R.string.result_opt_drive))
+            options.add(getString(R.string.result_opt_show_qr))
+            options.add(getString(R.string.result_opt_copy_drive_link))
+            options.add(getString(R.string.result_opt_share_drive_link))
         }
 
         if (options.size == 1) {
@@ -1460,15 +1509,130 @@ class MainActivity : AppCompatActivity() {
             MaterialAlertDialogBuilder(this)
                 .setTitle(getString(R.string.dialog_open_result_title))
                 .setItems(options.toTypedArray()) { _, which ->
-                    if (which == 0) {
-                        openLocalSortedFolder(lastLocalSortedRelPath)
-                    } else {
-                        openGoogleDriveFolder(lastDriveSortedFolderId!!)
+                    when (which) {
+                        0 -> openLocalSortedFolder(lastLocalSortedRelPath)
+                        1 -> openGoogleDriveFolder(driveFolderId!!)
+                        2 -> generateAndShareDriveLink(driveFolderId!!, shareViaIntent = false, showQr = true)
+                        3 -> generateAndShareDriveLink(driveFolderId!!, shareViaIntent = false)
+                        4 -> generateAndShareDriveLink(driveFolderId!!, shareViaIntent = true)
                     }
                 }
                 .setNegativeButton(getString(R.string.btn_close), null)
                 .show()
         }
+    }
+
+    private fun generateAndShareDriveLink(
+        folderId: String,
+        shareViaIntent: Boolean,
+        showQr: Boolean = false
+    ) {
+        lifecycleScope.launch {
+            binding.txtStatus?.text = getString(R.string.status_generating_drive_link)
+            try {
+                val shareUrl = driveService.makeFolderShareableAndGetLink(folderId)
+                updateSelectedCountStatus()
+
+                // Tetap salin ke clipboard otomatis sebagai cadangan
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("LensDrop Drive Link", shareUrl))
+
+                when {
+                    showQr -> showDriveQrCodeDialog(shareUrl)
+                    shareViaIntent -> {
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "LensDrop Photo Gallery")
+                            putExtra(Intent.EXTRA_TEXT, shareUrl)
+                        }
+                        startActivity(
+                            Intent.createChooser(sendIntent, getString(R.string.chooser_share_drive_link))
+                        )
+                    }
+                    else -> {
+                        Toast.makeText(
+                            this@MainActivity,
+                            getString(R.string.toast_drive_link_copied),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            } catch (e: Exception) {
+                updateSelectedCountStatus()
+                Toast.makeText(
+                    this@MainActivity,
+                    getString(R.string.toast_drive_link_failed, e.message ?: ""),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun showDriveQrCodeDialog(shareUrl: String) {
+        val d = resources.displayMetrics.density
+        val qrSizePx = (240 * d).toInt()
+        val qrBitmap = com.indodevstudio.lensdrop.utils.QrCodeGenerator.generate(shareUrl, qrSizePx)
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding((24 * d).toInt(), (16 * d).toInt(), (24 * d).toInt(), (8 * d).toInt())
+        }
+
+        val cardWrapper = com.google.android.material.card.MaterialCardView(this).apply {
+            radius = 16f * d
+            setCardBackgroundColor(Color.WHITE)
+            cardElevation = 2f * d
+            setContentPadding((12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt())
+        }
+
+        val imgQr = android.widget.ImageView(this).apply {
+            setImageBitmap(qrBitmap)
+            layoutParams = ViewGroup.LayoutParams(qrSizePx, qrSizePx)
+        }
+        cardWrapper.addView(imgQr)
+
+        val txtHint = TextView(this).apply {
+            text = getString(R.string.dialog_drive_qr_hint)
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(0, (12 * d).toInt(), 0, (4 * d).toInt())
+        }
+
+        val txtUrl = TextView(this).apply {
+            text = shareUrl
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#38BDF8"))
+            gravity = Gravity.CENTER
+            maxLines = 2
+        }
+
+        container.addView(cardWrapper)
+        container.addView(txtHint)
+        container.addView(txtUrl)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.dialog_drive_qr_title))
+            .setView(container)
+            .setPositiveButton(getString(R.string.btn_share_link)) { _, _ ->
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "LensDrop Photo Gallery")
+                    putExtra(Intent.EXTRA_TEXT, shareUrl)
+                }
+                startActivity(
+                    Intent.createChooser(sendIntent, getString(R.string.chooser_share_drive_link))
+                )
+            }
+            .setNeutralButton(getString(R.string.btn_copy_link)) { _, _ ->
+                Toast.makeText(
+                    this,
+                    getString(R.string.toast_drive_link_copied),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            .setNegativeButton(getString(R.string.btn_close), null)
+            .show()
     }
 
     private fun openLocalSortedFolder(relativePath: String) {
@@ -1518,9 +1682,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        lifecycleScope.launch {
-            billingManager.refreshActivePurchases()
-        }
+        billingManager.startConnection()
     }
 
     override fun onDestroy() {
@@ -1528,6 +1690,45 @@ class MainActivity : AppCompatActivity() {
         unregisterReceiver(usbReceiver)
         sources.forEach { it.disconnect() }
         billingManager.endConnection()
+    }
+
+    fun applyBatchEditToSelected(
+        sourceSettings: PhotoEditSettings,
+        includeOrientation: Boolean
+    ) {
+        val targetPhotos = allMediaItems.filter { item ->
+            item.isSelected &&
+                    !item.mediaType.equals("Video", ignoreCase = true) &&
+                    !ProFeatureConfig.isRawFile(item.fileName)
+        }
+
+        if (!billingManager.isPro.value && targetPhotos.size > ProFeatureConfig.FREE_MAX_BATCH_EDIT_FILES) {
+            showPaywall(
+                getString(
+                    R.string.pro_gate_batch_edit_limit,
+                    ProFeatureConfig.FREE_MAX_BATCH_EDIT_FILES
+                )
+            )
+            return
+        }
+
+        for (item in targetPhotos) {
+            item.editSettings = sourceSettings.copyToTarget(
+                targetExisting = item.editSettings,
+                includeOrientation = includeOrientation
+            )
+            val visibleIdx = visibleMediaItems.indexOf(item)
+            if (visibleIdx >= 0) {
+                mediaAdapter.notifyItemChanged(visibleIdx)
+            }
+        }
+
+        updateSelectedCountStatus()
+        Toast.makeText(
+            this,
+            getString(R.string.toast_batch_edit_applied, targetPhotos.size),
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     private fun ensureDefaultEnglishLocale() {

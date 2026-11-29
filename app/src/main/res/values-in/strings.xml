@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">LensDrop Std.</string>
+    <string name="app_name">LensDrop Studio</string>
     <string name="app_name_studio">LensDrop Studio</string>
     <string name="subtitle_studio">Oleh Indodev Studio</string>
     <string name="splash_from">dari</string>
@@ -180,4 +180,30 @@
     <string name="btn_restoring_purchases">Memeriksa Google Play…</string>
     <string name="toast_restore_success">LensDrop Pro berhasil dipulihkan ✓</string>
     <string name="toast_restore_empty">Tidak ditemukan pembelian Pro aktif pada akun Google Play ini.</string>
+
+    <string name="hint_preset_name">Nama Preset (mis. Warm Outdoor)</string>
+    <string name="dialog_save_preset_title">Simpan Preset Kustom</string>
+    <string name="btn_save">Simpan</string>
+    <string name="dialog_batch_edit_title">Terapkan Edit ke Semua Terpilih</string>
+    <string name="dialog_batch_edit_msg">Terapkan pengaturan warna, pencahayaan, dan kualitas saat ini ke %1$d foto yang dipilih?</string>
+    <string name="chk_include_orientation">Ikut salin rotasi &amp; balik horizontal</string>
+    <string name="btn_apply_all">Terapkan Semua</string>
+    <string name="toast_batch_edit_applied">Pengaturan edit diterapkan ke %1$d foto ✓</string>
+
+    <string name="result_opt_copy_drive_link">Salin Link Klien (Siapa saja yang memiliki link)</string>
+    <string name="result_opt_share_drive_link">Bagikan Link Klien (WhatsApp / Aplikasi)</string>
+    <string name="status_generating_drive_link">Membuat tautan Google Drive…</string>
+    <string name="chooser_share_drive_link">Bagikan Folder Google Drive</string>
+    <string name="toast_drive_link_copied">Tautan klien Google Drive disalin ke clipboard ✓</string>
+    <string name="toast_drive_link_failed">Gagal membuat tautan Drive: %1$s</string>
+    <string name="dialog_drive_upload_done_title">Sinkronisasi Google Drive Selesai</string>
+    <string name="dialog_drive_upload_done_msg">%1$d file berhasil diunggah. Bagikan tautan folder ini ke klien?</string>
+    <string name="btn_share_link">Bagikan Link</string>
+    <string name="btn_copy_link">Salin Link</string>
+
+    <string name="pro_gate_batch_edit_limit">Paket Gratis mendukung batch edit maksimal %1$d foto sekaligus. Upgrade ke LensDrop Pro untuk batch edit tanpa batas.</string>
+    <string name="btn_show_qr">Tampilkan QR Code</string>
+    <string name="result_opt_show_qr">Tampilkan QR Code Google Drive</string>
+    <string name="dialog_drive_qr_title">Scan untuk Unduh Foto</string>
+    <string name="dialog_drive_qr_hint">Minta klien memindai QR code ini untuk melihat &amp; mengunduh galeri.</string>
 </resources>
