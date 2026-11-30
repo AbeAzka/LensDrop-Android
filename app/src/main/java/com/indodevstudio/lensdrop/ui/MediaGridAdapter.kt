@@ -59,10 +59,14 @@ class MediaGridAdapter(
             else -> null
         }
 
+        // Jangan pakai VideoFrameDecoder jika previewSource berupa file thumbnail .jpg dari Wi-Fi
+        val isActualVideoStream = isVideo &&
+                !(item.localCachedPath?.endsWith(".jpg", ignoreCase = true) == true)
+
         if (previewSource != null) {
             b.imgThumbnail.load(previewSource) {
                 crossfade(true)
-                if (isVideo) {
+                if (isActualVideoStream) {
                     decoderFactory { result, options, _ ->
                         VideoFrameDecoder(result.source, options)
                     }

@@ -626,10 +626,17 @@ class MainActivity : AppCompatActivity() {
                     if (isPro && profileName.isNotEmpty()) {
                         saveCameraProfile(profileName, ip)
                     }
-                    val wifiSource = WifiPtpIpCameraSource(ip)
+                    // Tutup socket Wi-Fi lama agar port 15740 Canon tidak bentrok
+                    sources.filter { it.connectionType == "Wi-Fi" && (!isPro || it.displayName.contains(ip)) }
+                        .forEach { it.disconnect() }
+
                     if (!isPro) {
                         sources.removeAll { it.connectionType == "Wi-Fi" }
+                    } else {
+                        sources.removeAll { it.connectionType == "Wi-Fi" && it.displayName.contains(ip) }
                     }
+
+                    val wifiSource = WifiPtpIpCameraSource(this, ip)
                     sources.add(wifiSource)
                     selectSourceInSpinner(sources.lastIndex)
                     loadMediaFromSource(wifiSource)
@@ -638,7 +645,7 @@ class MainActivity : AppCompatActivity() {
             .setNeutralButton(getString(R.string.btn_auto_scan_wifi)) { _, _ ->
                 lifecycleScope.launch {
                     binding.txtStatus?.text = getString(R.string.status_searching_wifi)
-                    val ips = WifiPtpIpCameraSource.discoverCamerasOnWifi()
+                    val ips = WifiPtpIpCameraSource.discoverCamerasOnWifi(this@MainActivity)
                     if (ips.isEmpty()) {
                         Toast.makeText(
                             this@MainActivity,
@@ -647,10 +654,17 @@ class MainActivity : AppCompatActivity() {
                         ).show()
                         binding.txtStatus?.text = getString(R.string.status_wifi_not_found)
                     } else {
-                        val wifiSource = WifiPtpIpCameraSource(ips.first())
+                        val targetIp = ips.first()
+                        sources.filter { it.connectionType == "Wi-Fi" && (!isPro || it.displayName.contains(targetIp)) }
+                            .forEach { it.disconnect() }
+
                         if (!isPro) {
                             sources.removeAll { it.connectionType == "Wi-Fi" }
+                        } else {
+                            sources.removeAll { it.connectionType == "Wi-Fi" && it.displayName.contains(targetIp) }
                         }
+
+                        val wifiSource = WifiPtpIpCameraSource(this@MainActivity, targetIp)
                         sources.add(wifiSource)
                         selectSourceInSpinner(sources.lastIndex)
                         loadMediaFromSource(wifiSource)
@@ -683,9 +697,10 @@ class MainActivity : AppCompatActivity() {
                     startBatchExport()
                 }
             } catch (e: Exception) {
+                val detail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
                 Toast.makeText(
                     this@MainActivity,
-                    getString(R.string.toast_read_media_failed, e.message ?: ""),
+                    getString(R.string.toast_read_media_failed, detail),
                     Toast.LENGTH_LONG
                 ).show()
                 binding.txtStatus?.text = getString(R.string.status_scan_failed)
@@ -717,6 +732,14 @@ class MainActivity : AppCompatActivity() {
         return sources.getOrNull(pos) ?: sources.firstOrNull()
     }
 
+    private fun isFullMediaCached(path: String?): Boolean {
+        if (path.isNullOrBlank()) return false
+        val file = File(path)
+        // Abaikan file thumbnail kecil dari folder wifi_camera_thumbs
+        if (file.parentFile?.name == "wifi_camera_thumbs") return false
+        return file.exists() && file.length() > 0L
+    }
+
     private fun openPhotoEditor(item: CameraMediaItem, position: Int) {
         val activeSource = getActiveSource() ?: return
         val isVideo = item.mediaType.equals("Video", ignoreCase = true)
@@ -735,25 +758,36 @@ class MainActivity : AppCompatActivity() {
             }
 
             try {
-                // Untuk video dari Folder Lokal (content://), bisa langsung diputar tanpa menyalin ke cache
+                // Untuk video dari Folder Lokal (content://), bisa langsung diputar
                 if (isVideo && item.id.startsWith("content://")) {
                     updateSelectedCountStatus()
-                    showVideoPreviewDialog(item.fileName, Uri.parse(item.id))
+                    if (!isFinishing && !isDestroyed) {
+                        showVideoPreviewDialog(item.fileName, Uri.parse(item.id))
+                    }
                     return@launch
                 }
 
-                val localPath = item.localCachedPath ?: run {
-                    val stagingDir = File(cacheDir, "LensDrop_Staging")
+                // Pastikan yang dimuat adalah FILE ASLI penuh, bukan file thumbnail kecil Wi-Fi
+                val localPath = if (isFullMediaCached(item.localCachedPath)) {
+                    item.localCachedPath!!
+                } else {
+                    val stagingDir = File(cacheDir, "LensDrop_Staging").apply { mkdirs() }
                     val downloaded = activeSource.downloadFile(item, stagingDir)
                     item.localCachedPath = downloaded.absolutePath
                     mediaAdapter.notifyItemChanged(position)
                     downloaded.absolutePath
                 }
 
+                val targetFile = File(localPath)
+                if (!targetFile.exists() || targetFile.length() == 0L) {
+                    throw IllegalStateException("File media kosong atau gagal diunduh dari kamera.")
+                }
+
                 updateSelectedCountStatus()
+                if (isFinishing || isDestroyed || supportFragmentManager.isStateSaved) return@launch
 
                 if (isVideo) {
-                    showVideoPreviewDialog(item.fileName, Uri.fromFile(File(localPath)))
+                    showVideoPreviewDialog(item.fileName, Uri.fromFile(targetFile))
                 } else {
                     val selectedEditableCount = allMediaItems.count {
                         it.isSelected &&
@@ -777,10 +811,12 @@ class MainActivity : AppCompatActivity() {
                     ).show(supportFragmentManager, "PhotoEditorBottomSheet")
                 }
             } catch (e: Exception) {
+                updateSelectedCountStatus()
+                val detail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
                 Toast.makeText(
                     this@MainActivity,
-                    getString(R.string.toast_preview_failed, e.message ?: ""),
-                    Toast.LENGTH_SHORT
+                    getString(R.string.toast_preview_failed, detail),
+                    Toast.LENGTH_LONG
                 ).show()
             }
         }
@@ -1108,10 +1144,12 @@ class MainActivity : AppCompatActivity() {
                             selected.size,
                             item.fileName
                         )
-                        var workingFile = if (item.localCachedPath != null) {
+                        var workingFile = if (isFullMediaCached(item.localCachedPath)) {
                             File(item.localCachedPath!!)
                         } else {
-                            activeSource.downloadFile(item, stagingDir)
+                            val downloaded = activeSource.downloadFile(item, stagingDir)
+                            item.localCachedPath = downloaded.absolutePath
+                            downloaded
                         }
 
                         if (item.hasPendingEdits && item.editSettings != null) {
@@ -1713,7 +1751,15 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         unregisterReceiver(usbReceiver)
-        sources.forEach { it.disconnect() }
+        val activeSources = sources.toList()
+        Thread {
+            activeSources.forEach {
+                try {
+                    it.disconnect()
+                } catch (_: Exception) {
+                }
+            }
+        }.start()
         billingManager.endConnection()
     }
 

@@ -16,6 +16,7 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.indodevstudio.lensdrop.R
+import com.indodevstudio.lensdrop.billing.ProFeatureConfig
 import com.indodevstudio.lensdrop.databinding.SheetPhotoEditorBinding
 import com.indodevstudio.lensdrop.models.CameraMediaItem
 import com.indodevstudio.lensdrop.models.PhotoEditSettings
@@ -27,6 +28,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
@@ -71,6 +73,17 @@ class PhotoEditorBottomSheet(
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        val sourceFile = File(sourceFilePath)
+        if (!sourceFile.exists() || sourceFile.length() == 0L) {
+            Toast.makeText(
+                requireContext(),
+                getString(R.string.toast_preview_failed, "File tidak ditemukan"),
+                Toast.LENGTH_SHORT
+            ).show()
+            dismissAllowingStateLoss()
+            return
+        }
+
         binding.txtEditorTitle.text = getString(R.string.editor_title_fmt, mediaItem.fileName)
         injectBatchActionButton()
         rebuildCustomPresetChips()
@@ -79,10 +92,6 @@ class PhotoEditorBottomSheet(
         setupListeners()
     }
 
-    /**
-     * Menyisipkan tombol "Apply to All Selected" tepat di atas baris tombol Reset & Apply
-     * apabila user memilih lebih dari 1 foto dan callback onApplyToAllSelected disediakan.
-     */
     private fun injectBatchActionButton() {
         if (selectedEditableCount <= 1 || onApplyToAllSelected == null) return
 
@@ -91,7 +100,7 @@ class PhotoEditorBottomSheet(
         val actionRowIndex = parentContainer.indexOfChild(actionRow)
         if (actionRowIndex < 0) return
 
-        val overFreeLimit = !isPro && selectedEditableCount > com.indodevstudio.lensdrop.billing.ProFeatureConfig.FREE_MAX_BATCH_EDIT_FILES
+        val overFreeLimit = !isPro && selectedEditableCount > ProFeatureConfig.FREE_MAX_BATCH_EDIT_FILES
         val d = resources.displayMetrics.density
 
         val btnBatchApply = MaterialButton(requireContext()).apply {
@@ -101,14 +110,14 @@ class PhotoEditorBottomSheet(
                 "${getString(R.string.btn_apply_all)} ($selectedEditableCount)"
             }
             cornerRadius = (10 * d).toInt()
-            backgroundTintList = android.content.res.ColorStateList.valueOf(
-                com.google.android.material.color.MaterialColors.getColor(
+            backgroundTintList = ColorStateList.valueOf(
+                MaterialColors.getColor(
                     this,
                     com.google.android.material.R.attr.colorSecondaryContainer
                 )
             )
             setTextColor(
-                com.google.android.material.color.MaterialColors.getColor(
+                MaterialColors.getColor(
                     this,
                     com.google.android.material.R.attr.colorOnSecondaryContainer
                 )
@@ -121,13 +130,12 @@ class PhotoEditorBottomSheet(
             }
             setOnClickListener {
                 if (overFreeLimit) {
-                    // Langsung tutup editor dan trigger paywall di MainActivity
                     onApplyToAllSelected.invoke(currentSettings.copy(), false)
-                    dismiss()
+                    dismissAllowingStateLoss()
                 } else {
-                    confirmApplyToAllSelected(currentSettings, selectedEditableCount) { includeOrientation ->
+                    confirmApplyToAllSelected(selectedEditableCount) { includeOrientation ->
                         onApplyToAllSelected.invoke(currentSettings.copy(), includeOrientation)
-                        dismiss()
+                        dismissAllowingStateLoss()
                     }
                 }
             }
@@ -136,12 +144,7 @@ class PhotoEditorBottomSheet(
         parentContainer.addView(btnBatchApply, actionRowIndex)
     }
 
-    /**
-     * Memuat custom preset tersimpan dari PresetStorageManager ke ChipGroup,
-     * lengkap dengan chip "+ Save Preset" dan dukungan tekan-lama untuk menghapus preset.
-     */
     private fun rebuildCustomPresetChips() {
-        // Hapus chip custom lama sebelum merender ulang
         customChipMap.keys.forEach { id ->
             binding.chipGroupPresets.findViewById<View>(id)?.let {
                 binding.chipGroupPresets.removeView(it)
@@ -187,7 +190,6 @@ class PhotoEditorBottomSheet(
             binding.chipGroupPresets.addView(chip)
         }
 
-        // Tambahkan chip aksi "+ Save" di ujung ChipGroup
         chipSavePresetId = View.generateViewId()
         val saveChip = Chip(
             requireContext(),
@@ -210,7 +212,6 @@ class PhotoEditorBottomSheet(
     }
 
     private fun setupListeners() {
-        // Transformasi Rotasi & Flip
         binding.btnRotateLeft.setOnClickListener {
             currentSettings.rotationDegrees = (currentSettings.rotationDegrees - 90 + 360) % 360
             refreshPreview()
@@ -226,7 +227,6 @@ class PhotoEditorBottomSheet(
             refreshPreview()
         }
 
-        // Preset Warna Cepat (Built-in + Custom)
         binding.chipGroupPresets.setOnCheckedStateChangeListener { _, checkedIds ->
             if (isUpdatingUi) return@setOnCheckedStateChangeListener
             val checkedId = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
@@ -252,7 +252,6 @@ class PhotoEditorBottomSheet(
             }
         }
 
-        // Slider Brightness (-0.4 .. +0.4)
         binding.sliderBrightness.addOnChangeListener { _, value, fromUser ->
             binding.txtValBrightness.text = "${(value * 100).roundToInt()}%"
             if (fromUser) {
@@ -262,7 +261,6 @@ class PhotoEditorBottomSheet(
             }
         }
 
-        // Slider Contrast (0.6 .. 1.6)
         binding.sliderContrast.addOnChangeListener { _, value, fromUser ->
             binding.txtValContrast.text = "${(value * 100).roundToInt()}%"
             if (fromUser) {
@@ -272,7 +270,6 @@ class PhotoEditorBottomSheet(
             }
         }
 
-        // Slider Saturation (0.0 .. 1.8)
         binding.sliderSaturation.addOnChangeListener { _, value, fromUser ->
             binding.txtValSaturation.text = "${(value * 100).roundToInt()}%"
             if (fromUser) {
@@ -282,7 +279,6 @@ class PhotoEditorBottomSheet(
             }
         }
 
-        // Slider Kualitas JPEG (70 .. 100)
         binding.sliderQuality.addOnChangeListener { _, value, fromUser ->
             val q = value.roundToInt()
             binding.txtValQuality.text = "$q%"
@@ -291,7 +287,6 @@ class PhotoEditorBottomSheet(
             }
         }
 
-        // Tombol Reset
         binding.btnResetEdit.setOnClickListener {
             currentSettings.rotationDegrees = 0
             currentSettings.flipHorizontal = false
@@ -305,10 +300,9 @@ class PhotoEditorBottomSheet(
             refreshPreview()
         }
 
-        // Tombol Simpan Perubahan untuk 1 foto ini
         binding.btnApplyEdit.setOnClickListener {
             onSaved(currentSettings.copy())
-            dismiss()
+            dismissAllowingStateLoss()
         }
     }
 
@@ -321,12 +315,26 @@ class PhotoEditorBottomSheet(
         refreshPreview()
     }
 
+    /**
+     * Set nilai Slider secara aman menyesuaikan stepSize agar tidak memicu IllegalStateException.
+     */
+    private fun com.google.android.material.slider.Slider.setSafeValue(raw: Float) {
+        val clamped = raw.coerceIn(valueFrom, valueTo)
+        val step = stepSize
+        value = if (step > 0f) {
+            val steps = ((clamped - valueFrom) / step).roundToInt()
+            (valueFrom + steps * step).coerceIn(valueFrom, valueTo)
+        } else {
+            clamped
+        }
+    }
+
     private fun syncUiFromSettings() {
         isUpdatingUi = true
-        binding.sliderBrightness.value = currentSettings.brightness.coerceIn(-0.4f, 0.4f)
-        binding.sliderContrast.value = currentSettings.contrast.coerceIn(0.6f, 1.6f)
-        binding.sliderSaturation.value = currentSettings.saturation.coerceIn(0.0f, 1.8f)
-        binding.sliderQuality.value = currentSettings.jpegQuality.coerceIn(70, 100).toFloat()
+        binding.sliderBrightness.setSafeValue(currentSettings.brightness)
+        binding.sliderContrast.setSafeValue(currentSettings.contrast)
+        binding.sliderSaturation.setSafeValue(currentSettings.saturation)
+        binding.sliderQuality.setSafeValue(currentSettings.jpegQuality.toFloat())
 
         binding.txtValBrightness.text = "${(currentSettings.brightness * 100).roundToInt()}%"
         binding.txtValContrast.text = "${(currentSettings.contrast * 100).roundToInt()}%"
@@ -362,7 +370,7 @@ class PhotoEditorBottomSheet(
                 context?.let {
                     Toast.makeText(
                         it,
-                        it.getString(R.string.toast_preview_failed, e.message ?: ""),
+                        it.getString(R.string.toast_preview_failed, e.message ?: e.javaClass.simpleName),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -421,7 +429,6 @@ class PhotoEditorBottomSheet(
     }
 
     private fun confirmApplyToAllSelected(
-        sourceSettings: PhotoEditSettings,
         selectedEditableCount: Int,
         onConfirmBatch: (includeOrientation: Boolean) -> Unit
     ) {
