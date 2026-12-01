@@ -11,7 +11,7 @@ android {
         applicationId = "com.indodevstudio.lensdrop"
         minSdk = 24
         targetSdk = 36
-        versionCode = 10
+        versionCode = 11
         versionName = "0.4.6.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
