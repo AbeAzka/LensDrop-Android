@@ -95,13 +95,9 @@ class PhotoEditorBottomSheet(
     private fun injectBatchActionButton() {
         if (selectedEditableCount <= 1 || onApplyToAllSelected == null) return
 
-        val actionRow = binding.btnApplyEdit.parent as? ViewGroup ?: return
-        val parentContainer = actionRow.parent as? ViewGroup ?: return
-        val actionRowIndex = parentContainer.indexOfChild(actionRow)
-        if (actionRowIndex < 0) return
-
-        val overFreeLimit = !isPro && selectedEditableCount > ProFeatureConfig.FREE_MAX_BATCH_EDIT_FILES
+        val saveBtn = binding.btnApplyEdit
         val d = resources.displayMetrics.density
+        val overFreeLimit = !isPro && selectedEditableCount > ProFeatureConfig.FREE_MAX_BATCH_EDIT_FILES
 
         val btnBatchApply = MaterialButton(requireContext()).apply {
             text = if (overFreeLimit) {
@@ -134,6 +130,7 @@ class PhotoEditorBottomSheet(
                     dismissAllowingStateLoss()
                 } else {
                     confirmApplyToAllSelected(selectedEditableCount) { includeOrientation ->
+                        onSaved.invoke(currentSettings.copy())
                         onApplyToAllSelected.invoke(currentSettings.copy(), includeOrientation)
                         dismissAllowingStateLoss()
                     }
@@ -141,7 +138,38 @@ class PhotoEditorBottomSheet(
             }
         }
 
-        parentContainer.addView(btnBatchApply, actionRowIndex)
+        val immediateParent = saveBtn.parent as? ViewGroup ?: return
+
+        // Kasus 1: tombol Save berada di dalam LinearLayout vertikal -> langsung sisipkan tepat di atas tombol Save
+        if (immediateParent is LinearLayout && immediateParent.orientation == LinearLayout.VERTICAL) {
+            val saveIdx = immediateParent.indexOfChild(saveBtn)
+            if (saveIdx >= 0) {
+                immediateParent.addView(btnBatchApply, saveIdx)
+            }
+            return
+        }
+
+        // Kasus 2: tombol Save berada di dalam baris horizontal (misal Cancel | Save)
+        // Bungkus baris tombol tersebut dalam LinearLayout vertikal agar tombol Apply to All berada tepat di atasnya
+        val outerParent = immediateParent.parent as? ViewGroup ?: return
+        val rowIndex = outerParent.indexOfChild(immediateParent)
+        if (rowIndex < 0) return
+
+        val savedRowLp = immediateParent.layoutParams
+        outerParent.removeView(immediateParent)
+
+        val verticalWrapper = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = savedRowLp
+        }
+        immediateParent.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+
+        verticalWrapper.addView(btnBatchApply)
+        verticalWrapper.addView(immediateParent)
+        outerParent.addView(verticalWrapper, rowIndex)
     }
 
     private fun rebuildCustomPresetChips() {
